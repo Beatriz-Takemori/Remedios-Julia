@@ -175,6 +175,7 @@
       const STORAGE_KEY = 'remedios_julia_ba_v1';
       const SESSION_USER_KEY = 'remedios_julia_session_user_v1';
       const SHEETS_URL_KEY = 'remedios_julia_sheets_url_v1';
+      const NOTIFY_KEY = 'remedios_julia_notify_enabled_v1';
       const DEFAULT_PASSWORD = 'julia123';
 
       // ================================================================
@@ -487,7 +488,15 @@
               updateHeaderSubtitle();
               return;
             }
+            const hadPreviousTs = lastRemoteUpdatedAt > 0;
             lastRemoteUpdatedAt = remoteTs || Date.now();
+            if (hadPreviousTs && data.updatedBy && data.updatedBy !== currentUser) {
+              const latestAct = Array.isArray(data.activity) && data.activity[0] ? data.activity[0] : null;
+              const bodyTxt = latestAct
+                ? (latestAct.user + ': ' + latestAct.action + (latestAct.detail ? ' (' + latestAct.detail + ')' : ''))
+                : ('Atualizado por ' + data.updatedBy);
+              triggerChangeNotification('Remédios da Julia', bodyTxt);
+            }
             isApplyingRemote = true;
             state = {
               periods: data.periods,
@@ -611,12 +620,144 @@
         });
       }
 
+      function isMedicationActiveOnDate(med, dateKey) {
+        const dur = med && med.duration ? med.duration : 'continuous';
+        if (dur === 'single') {
+          return Boolean(med.startDate && med.startDate === dateKey);
+        }
+        if (dur === 'range') {
+          if (med.startDate && dateKey < med.startDate) return false;
+          if (med.endDate && dateKey > med.endDate) return false;
+          return true;
+        }
+        return true;
+      }
+
+      function getMedicationsForDate(dateKey) {
+        return state.medications.filter(function (m) {
+          return isMedicationActiveOnDate(m, dateKey);
+        });
+      }
+
+      function formatDurationBadge(med) {
+        const dur = med && med.duration ? med.duration : 'continuous';
+        if (dur === 'single' && med.startDate) {
+          return 'Somente ' + formatDateShort(med.startDate);
+        }
+        if (dur === 'range') {
+          const s = med.startDate ? formatDateShort(med.startDate) : 'início';
+          const e = med.endDate ? formatDateShort(med.endDate) : 'sem fim';
+          return s + ' até ' + e;
+        }
+        return 'Uso contínuo';
+      }
+
+      function isNotifyEnabled() {
+        try {
+          return localStorage.getItem(NOTIFY_KEY) === '1' && typeof window.Notification !== 'undefined' && window.Notification.permission === 'granted';
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function setNotifyEnabled(flag) {
+        try {
+          localStorage.setItem(NOTIFY_KEY, flag ? '1' : '0');
+        } catch (e) {}
+      }
+
+      function triggerChangeNotification(title, body) {
+        if (!isNotifyEnabled()) return;
+        try {
+          new window.Notification(title, { body: body, tag: 'remedios-julia-update' });
+        } catch (e) {}
+      }
+
+      function buildGoogleCalendarUrl(period) {
+        const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+        const medNames = meds.length > 0 ? meds.map(function (m) { return m.name + (m.note ? ' (' + m.note + ')' : ''); }).join(', ') : 'Remédios da Julia';
+        const timeParts = String(period.time || '08:00').split(':');
+        const hh = String(Number(timeParts[0]) || 8).padStart(2, '0');
+        const mm = String(Number(timeParts[1]) || 0).padStart(2, '0');
+        const endDateObj = new Date();
+        endDateObj.setHours(Number(hh), Number(mm) + 15, 0, 0);
+        const ehh = String(endDateObj.getHours()).padStart(2, '0');
+        const emm = String(endDateObj.getMinutes()).padStart(2, '0');
+        const dKey = todayKey.replace(/-/g, '');
+        const dates = dKey + 'T' + hh + mm + '00/' + dKey + 'T' + ehh + emm + '00';
+        const title = 'Remédios da Julia — ' + period.label;
+        const details = 'Tomar: ' + medNames;
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+          '&text=' + encodeURIComponent(title) +
+          '&dates=' + encodeURIComponent(dates) +
+          '&recur=' + encodeURIComponent('RRULE:FREQ=DAILY') +
+          '&details=' + encodeURIComponent(details);
+      }
+
+      function buildIcsContent(periodsList) {
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Remedios da Julia//PT-BR',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH'
+        ];
+        const dKey = todayKey.replace(/-/g, '');
+        periodsList.forEach(function (period) {
+          const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+          if (meds.length === 0) return;
+          const timeParts = String(period.time || '08:00').split(':');
+          const hh = String(Number(timeParts[0]) || 8).padStart(2, '0');
+          const mm = String(Number(timeParts[1]) || 0).padStart(2, '0');
+          const endDateObj = new Date();
+          endDateObj.setHours(Number(hh), Number(mm) + 10, 0, 0);
+          const ehh = String(endDateObj.getHours()).padStart(2, '0');
+          const emm = String(endDateObj.getMinutes()).padStart(2, '0');
+          const medNames = meds.map(function (m) { return m.name + (m.note ? ' (' + m.note + ')' : ''); }).join(', ');
+          lines.push('BEGIN:VEVENT');
+          lines.push('UID:remedios-julia-' + period.id + '@app');
+          lines.push('DTSTAMP:' + dKey + 'T' + hh + mm + '00Z');
+          lines.push('DTSTART:' + dKey + 'T' + hh + mm + '00');
+          lines.push('DTEND:' + dKey + 'T' + ehh + emm + '00');
+          lines.push('RRULE:FREQ=DAILY');
+          lines.push('SUMMARY:Remédios da Julia - ' + period.label);
+          lines.push('DESCRIPTION:Tomar: ' + medNames);
+          lines.push('BEGIN:VALARM');
+          lines.push('TRIGGER:-PT0M');
+          lines.push('ACTION:DISPLAY');
+          lines.push('DESCRIPTION:Hora dos remédios da Julia: ' + period.label);
+          lines.push('END:VALARM');
+          lines.push('END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+        return lines.join('\r\n');
+      }
+
+      function downloadIcsFile(periodsList, filename) {
+        try {
+          const content = buildIcsContent(periodsList);
+          const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename || 'alarmes-remedios-julia.ics';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Arquivo de alarme (.ics) baixado!');
+        } catch (e) {
+          showToast('Não foi possível gerar o alarme', 'error');
+        }
+      }
+
       function getDayStats(dateKey) {
-        const total = state.medications.length;
+        const activeMeds = getMedicationsForDate(dateKey);
+        const total = activeMeds.length;
         const dayLog = getDayLog(dateKey);
         let taken = 0;
-        for (let i = 0; i < state.medications.length; i++) {
-          const m = state.medications[i];
+        for (let i = 0; i < activeMeds.length; i++) {
+          const m = activeMeds[i];
           if (dayLog[m.id] && dayLog[m.id].taken) taken++;
         }
         const pct = total > 0 ? Math.round((taken / total) * 100) : 0;
@@ -847,7 +988,9 @@
 
         // Medication Periods
         state.periods.forEach(function (period) {
-          const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+          const meds = state.medications.filter(function (m) {
+            return m.periodId === period.id && isMedicationActiveOnDate(m, selectedDate);
+          });
           if (meds.length === 0) return;
 
           const periodTaken = meds.filter(function (m) { return dayLog[m.id] && dayLog[m.id].taken; }).length;
@@ -855,17 +998,22 @@
 
           html +=
             '<section class="space-y-2">' +
-              '<div class="flex items-center justify-between px-1">' +
+              '<div class="flex items-center justify-between px-1 gap-2">' +
                 '<div class="flex items-center gap-2 min-w-0">' +
                   '<div class="w-8 h-8 rounded-xl ' + (allPeriodTaken ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700') + ' flex items-center justify-center shrink-0">' +
                     '<i data-lucide="' + escapeHtml(period.icon || 'clock') + '" class="w-4 h-4"></i>' +
                   '</div>' +
                   '<h2 class="text-sm font-bold text-slate-800 truncate">' + escapeHtml(period.label) + '</h2>' +
                 '</div>' +
-                '<button data-edit-period-time="' + escapeHtml(period.id) + '" class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-brand-400">' +
-                  '<i data-lucide="clock" class="w-3.5 h-3.5"></i>' +
-                  '<span>' + escapeHtml(period.time || '--:--') + '</span>' +
-                '</button>' +
+                '<div class="flex items-center gap-1 shrink-0">' +
+                  '<button data-alarm-period="' + escapeHtml(period.id) + '" title="Adicionar alarme na agenda" aria-label="Adicionar alarme" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-amber-600 hover:border-amber-400 flex items-center justify-center">' +
+                    '<i data-lucide="bell-plus" class="w-3.5 h-3.5"></i>' +
+                  '</button>' +
+                  '<button data-edit-period-time="' + escapeHtml(period.id) + '" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-brand-400">' +
+                    '<i data-lucide="clock" class="w-3.5 h-3.5"></i>' +
+                    '<span>' + escapeHtml(period.time || '--:--') + '</span>' +
+                  '</button>' +
+                '</div>' +
               '</div>' +
               '<div class="space-y-2">';
 
@@ -888,8 +1036,10 @@
                   '<span class="block text-base font-bold leading-snug ' + (isTaken ? 'text-emerald-900 line-through decoration-emerald-600/60' : 'text-slate-900') + '">' +
                     escapeHtml(med.name) +
                   '</span>' +
-                  (med.note
-                    ? '<span class="block text-xs text-slate-500 mt-0.5 truncate">' + escapeHtml(med.note) + '</span>'
+                  (med.note || (med.duration && med.duration !== 'continuous')
+                    ? '<span class="block text-xs text-slate-500 mt-0.5 truncate">' +
+                        escapeHtml([med.note, (med.duration && med.duration !== 'continuous' ? formatDurationBadge(med) : '')].filter(Boolean).join(' · ')) +
+                      '</span>'
                     : '') +
                   '<span class="block text-xs font-medium mt-0.5 ' + (isTaken ? 'text-emerald-700' : 'text-slate-500') + '">' +
                     (isTaken
@@ -1010,6 +1160,11 @@
         container.querySelectorAll('[data-edit-period-time]').forEach(function (el) {
           el.onclick = function () {
             openPeriodTimeModal(el.getAttribute('data-edit-period-time'));
+          };
+        });
+        container.querySelectorAll('[data-alarm-period]').forEach(function (el) {
+          el.onclick = function () {
+            openAlarmModal(el.getAttribute('data-alarm-period'));
           };
         });
       }
@@ -1165,7 +1320,7 @@
         const selIsToday = selectedDate === todayKey;
 
         let medsSummaryHtml = '';
-        state.medications.forEach(function (m) {
+        getMedicationsForDate(selectedDate).forEach(function (m) {
           const entry = selLog[m.id];
           const taken = Boolean(entry && entry.taken);
           medsSummaryHtml +=
@@ -1885,12 +2040,20 @@
               html +=
                 '<div class="py-2.5 flex items-center justify-between gap-2">' +
                   '<div class="min-w-0">' +
-                    '<div class="text-sm font-semibold text-slate-900 truncate">' + escapeHtml(med.name) + '</div>' +
-                    (med.note ? '<div class="text-xs text-slate-500 truncate">' + escapeHtml(med.note) + '</div>' : '') +
+                    '<div class="flex items-center gap-1.5 flex-wrap">' +
+                      '<span class="text-sm font-semibold text-slate-900 truncate">' + escapeHtml(med.name) + '</span>' +
+                      '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ' + ((med.duration && med.duration !== 'continuous') ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-500') + '">' + escapeHtml(formatDurationBadge(med)) + '</span>' +
+                    '</div>' +
+                    (med.note ? '<div class="text-xs text-slate-500 truncate mt-0.5">' + escapeHtml(med.note) + '</div>' : '') +
                   '</div>' +
-                  '<button data-remove-med="' + escapeHtml(med.id) + '" aria-label="Remover ' + escapeHtml(med.name) + '" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0">' +
-                    '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
-                  '</button>' +
+                  '<div class="flex items-center gap-1 shrink-0">' +
+                    '<button data-edit-med="' + escapeHtml(med.id) + '" aria-label="Editar ' + escapeHtml(med.name) + '" class="w-8 h-8 rounded-lg text-slate-400 hover:text-brand-700 hover:bg-brand-50 flex items-center justify-center">' +
+                      '<i data-lucide="pencil" class="w-4 h-4"></i>' +
+                    '</button>' +
+                    '<button data-remove-med="' + escapeHtml(med.id) + '" aria-label="Remover ' + escapeHtml(med.name) + '" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">' +
+                      '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+                    '</button>' +
+                  '</div>' +
                 '</div>';
             });
             html += '</div>';
@@ -1915,6 +2078,29 @@
               '<button id="btn-logout-tab" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
                 '<i data-lucide="log-out" class="w-4 h-4"></i>' +
                 '<span>Trocar usuário</span>' +
+              '</button>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="flex items-center gap-2">' +
+                '<i data-lucide="bell-ring" class="w-4 h-4 text-amber-600"></i>' +
+                '<h3 class="text-sm font-bold text-slate-800">Alertas e notificações</h3>' +
+              '</div>' +
+              '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (isNotifyEnabled() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600') + '">' +
+                (isNotifyEnabled() ? 'Ativas' : 'Desativadas') +
+              '</span>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 leading-relaxed">Receba notificações no navegador quando outra pessoa atualizar o app, e adicione alarmes diários na agenda do celular.</p>' +
+            '<div class="grid grid-cols-2 gap-2 pt-1">' +
+              '<button id="btn-toggle-notify" class="py-2.5 rounded-xl ' + (isNotifyEnabled() ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-slate-100 text-slate-800 hover:bg-slate-200') + ' text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="' + (isNotifyEnabled() ? 'bell-off' : 'bell') + '" class="w-4 h-4"></i>' +
+                '<span>' + (isNotifyEnabled() ? 'Desativar' : 'Ativar avisos') + '</span>' +
+              '</button>' +
+              '<button id="btn-export-all-alarms" class="py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="calendar-plus" class="w-4 h-4"></i>' +
+                '<span>Todos alarmes</span>' +
               '</button>' +
             '</div>' +
           '</section>' +
@@ -1983,6 +2169,46 @@
         document.getElementById('btn-logout-tab').onclick = function () {
           logoutUser();
         };
+        document.getElementById('btn-toggle-notify').onclick = function () {
+          if (typeof window.Notification === 'undefined') {
+            showToast('Seu navegador não suporta notificações', 'error');
+            return;
+          }
+          if (isNotifyEnabled()) {
+            setNotifyEnabled(false);
+            renderApp();
+            showToast('Notificações desativadas');
+            return;
+          }
+          if (window.Notification.permission === 'granted') {
+            setNotifyEnabled(true);
+            renderApp();
+            showToast('Notificações ativadas!');
+            return;
+          }
+          if (window.Notification.permission === 'denied') {
+            showToast('Permissão bloqueada nas configurações do navegador', 'error');
+            return;
+          }
+          window.Notification.requestPermission().then(function (perm) {
+            if (perm === 'granted') {
+              setNotifyEnabled(true);
+              renderApp();
+              triggerChangeNotification('Remédios da Julia', 'Notificações ativadas com sucesso!');
+              showToast('Notificações ativadas!');
+            } else {
+              showToast('Permissão não concedida', 'error');
+            }
+          });
+        };
+        document.getElementById('btn-export-all-alarms').onclick = function () {
+          downloadIcsFile(state.periods, 'todos-alarmes-remedios-julia.ics');
+        };
+        container.querySelectorAll('[data-edit-med]').forEach(function (el) {
+          el.onclick = function () {
+            openAddMedModal(el.getAttribute('data-edit-med'));
+          };
+        });
         document.getElementById('btn-config-sheets').onclick = openSheetsConfigModal;
         const syncNowBtn = document.getElementById('btn-sync-now');
         if (syncNowBtn) {
@@ -2103,21 +2329,64 @@
         };
       }
 
-      function openAddMedModal() {
-        const optionsHtml = state.periods.map(function (p) {
-          return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.label) + ' (' + escapeHtml(p.time || '--:--') + ')</option>';
-        }).join('');
+      function openAlarmModal(periodId) {
+        const period = state.periods.find(function (p) { return p.id === periodId; });
+        if (!period) return;
+        const gcalUrl = buildGoogleCalendarUrl(period);
+        const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+        const medListText = meds.map(function (m) { return m.name; }).join(', ') || 'Sem remédios';
 
         openModal(
           '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
             '<div class="flex items-center justify-between">' +
-              '<h3 class="text-lg font-bold text-slate-900">Novo remédio</h3>' +
+              '<div>' +
+                '<h3 class="text-lg font-bold text-slate-900">Alarme diário</h3>' +
+                '<p class="text-xs text-slate-500">' + escapeHtml(period.label) + ' · ' + escapeHtml(period.time || '--:--') + '</p>' +
+              '</div>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 mt-3 leading-relaxed"><strong>Remédios:</strong> ' + escapeHtml(medListText) + '</p>' +
+            '<div class="space-y-2.5 mt-4">' +
+              '<a href="' + escapeHtml(gcalUrl) + '" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-2xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm flex items-center justify-center gap-2">' +
+                '<i data-lucide="calendar-plus" class="w-4 h-4"></i>' +
+                '<span>Adicionar no Google Agenda</span>' +
+              '</a>' +
+              '<button id="btn-download-ics" type="button" class="w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-sm flex items-center justify-center gap-2">' +
+                '<i data-lucide="bell-ring" class="w-4 h-4"></i>' +
+                '<span>Baixar alarme (.ics para celular)</span>' +
+              '</button>' +
+            '</div>' +
+            '<p class="text-[11px] text-slate-400 mt-3 leading-relaxed">O arquivo .ics funciona no Google Agenda, Apple Calendar (iPhone) e Samsung Calendar com repetição diária e aviso sonoro.</p>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('btn-download-ics').onclick = function () {
+          downloadIcsFile([period], 'alarme-' + period.id + '.ics');
+          closeModal();
+        };
+      }
+
+      function openAddMedModal(editMedId) {
+        const existing = editMedId ? state.medications.find(function (m) { return m.id === editMedId; }) : null;
+        const initPeriod = existing ? existing.periodId : state.periods[0].id;
+        const initDur = existing && existing.duration ? existing.duration : 'continuous';
+        const initStart = existing && existing.startDate ? existing.startDate : selectedDate;
+        const initEnd = existing && existing.endDate ? existing.endDate : addDays(selectedDate, 7);
+
+        const optionsHtml = state.periods.map(function (p) {
+          return '<option value="' + escapeHtml(p.id) + '" ' + (p.id === initPeriod ? 'selected' : '') + '>' + escapeHtml(p.label) + ' (' + escapeHtml(p.time || '--:--') + ')</option>';
+        }).join('');
+
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in max-h-[92vh] overflow-y-auto">' +
+            '<div class="flex items-center justify-between">' +
+              '<h3 class="text-lg font-bold text-slate-900">' + (existing ? 'Editar remédio' : 'Novo remédio') + '</h3>' +
               '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
             '</div>' +
             '<div class="space-y-3 mt-4">' +
               '<div>' +
                 '<label class="block text-xs font-semibold text-slate-700 mb-1">Nome do remédio</label>' +
-                '<input id="med-name" type="text" placeholder="Ex.: Losartana" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+                '<input id="med-name" type="text" value="' + escapeHtml(existing ? existing.name : '') + '" placeholder="Ex.: Losartana" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
               '</div>' +
               '<div>' +
                 '<label class="block text-xs font-semibold text-slate-700 mb-1">Período do dia</label>' +
@@ -2126,41 +2395,117 @@
                 '</select>' +
               '</div>' +
               '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Duração</label>' +
+                '<select id="med-duration" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:border-brand-600 outline-none">' +
+                  '<option value="continuous" ' + (initDur === 'continuous' ? 'selected' : '') + '>Uso contínuo</option>' +
+                  '<option value="range" ' + (initDur === 'range' ? 'selected' : '') + '>Período (início e fim)</option>' +
+                  '<option value="single" ' + (initDur === 'single' ? 'selected' : '') + '>1 único dia</option>' +
+                '</select>' +
+              '</div>' +
+              '<div id="med-dates-wrap" class="' + (initDur === 'continuous' ? 'hidden' : 'grid grid-cols-2 gap-2') + '">' +
+                '<div id="med-start-wrap" class="' + (initDur === 'single' ? 'col-span-2' : '') + '">' +
+                  '<label id="med-start-label" class="block text-xs font-semibold text-slate-700 mb-1">' + (initDur === 'single' ? 'Qual dia?' : 'Data de início') + '</label>' +
+                  '<input id="med-start" type="date" value="' + escapeHtml(initStart) + '" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 outline-none" />' +
+                '</div>' +
+                '<div id="med-end-wrap" class="' + (initDur === 'range' ? '' : 'hidden') + '">' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Data de fim</label>' +
+                  '<input id="med-end" type="date" value="' + escapeHtml(initEnd) + '" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 outline-none" />' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
                 '<label class="block text-xs font-semibold text-slate-700 mb-1">Observação / dose (opcional)</label>' +
-                '<input id="med-note" type="text" placeholder="Ex.: 1 comprimido" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+                '<input id="med-note" type="text" value="' + escapeHtml(existing ? (existing.note || '') : '') + '" placeholder="Ex.: 1 comprimido" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
               '</div>' +
               '<p id="med-error" class="hidden text-xs font-semibold text-rose-600"></p>' +
             '</div>' +
             '<div class="flex gap-2.5 mt-5">' +
               '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
-              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">Adicionar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">' + (existing ? 'Salvar' : 'Adicionar') + '</button>' +
             '</div>' +
           '</div>'
         );
+
+        const durSel = document.getElementById('med-duration');
+        const datesWrap = document.getElementById('med-dates-wrap');
+        const startWrap = document.getElementById('med-start-wrap');
+        const startLabel = document.getElementById('med-start-label');
+        const endWrap = document.getElementById('med-end-wrap');
+
+        durSel.onchange = function () {
+          const v = durSel.value;
+          if (v === 'continuous') {
+            datesWrap.className = 'hidden';
+          } else if (v === 'single') {
+            datesWrap.className = 'grid grid-cols-2 gap-2';
+            startWrap.className = 'col-span-2';
+            startLabel.textContent = 'Qual dia?';
+            endWrap.className = 'hidden';
+          } else {
+            datesWrap.className = 'grid grid-cols-2 gap-2';
+            startWrap.className = '';
+            startLabel.textContent = 'Data de início';
+            endWrap.className = '';
+          }
+        };
+
         document.getElementById('modal-close-x').onclick = closeModal;
         document.getElementById('modal-cancel').onclick = closeModal;
         document.getElementById('modal-save').onclick = function () {
           const name = document.getElementById('med-name').value.trim();
           const periodId = document.getElementById('med-period').value;
           const note = document.getElementById('med-note').value.trim();
+          const duration = durSel.value;
+          const startDate = document.getElementById('med-start').value;
+          const endDate = document.getElementById('med-end').value;
           const errEl = document.getElementById('med-error');
+
           if (!name) {
             errEl.textContent = 'Digite o nome do remédio.';
             errEl.classList.remove('hidden');
             return;
           }
-          pushUndo('adição de ' + name);
-          state.medications.push({
-            id: 'med_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-            name: name,
-            periodId: periodId,
-            note: note
-          });
-          recordActivity(selectedDate, 'Adicionou remédio', name);
-          saveState();
-          closeModal();
-          renderApp();
-          showToast(name + ' adicionado!', null, true);
+          if (duration === 'single' && !startDate) {
+            errEl.textContent = 'Escolha a data para o remédio.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (duration === 'range' && startDate && endDate && endDate < startDate) {
+            errEl.textContent = 'A data de fim não pode ser antes da data de início.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          if (existing) {
+            pushUndo('edição de ' + existing.name);
+            existing.name = name;
+            existing.periodId = periodId;
+            existing.note = note;
+            existing.duration = duration;
+            existing.startDate = duration === 'continuous' ? '' : startDate;
+            existing.endDate = duration === 'range' ? endDate : '';
+            recordActivity(selectedDate, 'Editou remédio', name + ' (' + formatDurationBadge(existing) + ')');
+            saveState();
+            closeModal();
+            renderApp();
+            showToast(name + ' atualizado!', null, true);
+          } else {
+            pushUndo('adição de ' + name);
+            const newMed = {
+              id: 'med_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+              name: name,
+              periodId: periodId,
+              note: note,
+              duration: duration,
+              startDate: duration === 'continuous' ? '' : startDate,
+              endDate: duration === 'range' ? endDate : ''
+            };
+            state.medications.push(newMed);
+            recordActivity(selectedDate, 'Adicionou remédio', name + ' (' + formatDurationBadge(newMed) + ')');
+            saveState();
+            closeModal();
+            renderApp();
+            showToast(name + ' adicionado!', null, true);
+          }
         };
       }
 
