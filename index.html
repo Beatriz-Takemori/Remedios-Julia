@@ -1,0 +1,2475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remédios da Julia</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Sincronização opcional via Planilha do Google (Apps Script) - zero SDKs externos necessários -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              200: '#99F6E4',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+              800: '#115E59',
+              900: '#134E4A'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #EDF2F0;
+      color: #1E293B;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    .app-shell {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: #F6F8F7;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .check-pop {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .check-pop:active {
+      transform: scale(0.92);
+    }
+    .med-card {
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.12s ease;
+    }
+    .med-card:active {
+      transform: scale(0.985);
+    }
+    .toast-enter {
+      animation: toastIn 0.22s ease-out forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .safe-bottom {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+    }
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-brand-700 text-white px-4 pt-4 pb-3 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="heart-pulse" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-lg font-bold leading-tight truncate">Remédios da Julia</h1>
+            <p id="header-subtitle" class="text-xs text-brand-100 truncate">Remédios Ba · Salvo automaticamente</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-undo" class="hidden items-center gap-1 text-xs font-semibold bg-white/20 hover:bg-white/30 active:bg-white/35 text-white px-2.5 py-1.5 rounded-full transition" title="Desfazer última alteração" aria-label="Desfazer última alteração">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Voltar</span>
+          </button>
+          <button id="btn-go-today" class="hidden text-xs font-semibold bg-white/20 hover:bg-white/30 active:bg-white/35 text-white px-2.5 py-1.5 rounded-full transition">
+            Hoje
+          </button>
+          <button id="btn-user-menu" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/15 hover:bg-white/25 active:bg-white/30 text-white px-2.5 py-1.5 rounded-full transition max-w-[130px]" title="Usuário conectado">
+            <i data-lucide="user-circle-2" class="w-4 h-4 shrink-0"></i>
+            <span id="header-user-name" class="truncate">Entrar</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content" class="flex-1 px-4 pt-3 pb-24 overflow-y-auto">
+      <!-- Views rendered dynamically -->
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navegação principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-white border-t border-slate-200 safe-bottom shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+      <div class="grid grid-cols-5 h-16">
+        <button data-tab="hoje" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-brand-700">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>Diário</span>
+        </button>
+        <button data-tab="calendario" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span>Calendário</span>
+        </button>
+        <button data-tab="sinais" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+          <span>Sinais</span>
+        </button>
+        <button data-tab="cardapio" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+          <i data-lucide="utensils" class="w-5 h-5"></i>
+          <span>Cardápio</span>
+        </button>
+        <button data-tab="remedios" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+          <i data-lucide="pill" class="w-5 h-5"></i>
+          <span>Remédios</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Login Screen Overlay -->
+    <div id="login-root" class="hidden fixed inset-0 z-40 bg-[#EDF2F0] flex items-center justify-center p-4"></div>
+
+    <!-- Modal Backdrop -->
+    <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"></div>
+
+    <!-- Toast Container -->
+    <div id="toast-root" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-[440px] px-4"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'remedios_julia_ba_v1';
+      const SESSION_USER_KEY = 'remedios_julia_session_user_v1';
+      const SHEETS_URL_KEY = 'remedios_julia_sheets_url_v1';
+      const DEFAULT_PASSWORD = 'julia123';
+
+      // ================================================================
+      // COLE AQUI O LINK DO SEU GOOGLE APPS SCRIPT (termina em /exec):
+      // Assim qualquer celular que abrir o site já sincroniza sozinho
+      // com a sua Planilha do Google!
+      // ================================================================
+      const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzp1NUXoSd_azJWz1JDM4sLytwEPd2Dn_kfaJEH56Z40GdSNCLSloPiZh_2Fa05_EdF/exec';
+
+      const DEFAULT_PERIODS = [
+        { id: 'antes_cafe', label: 'Antes do café da manhã', time: '07:30', icon: 'sunrise' },
+        { id: 'depois_cafe', label: 'Depois do café da manhã', time: '08:30', icon: 'coffee' },
+        { id: 'depois_almoco', label: 'Depois do almoço', time: '13:00', icon: 'sun' },
+        { id: 'antes_dormir', label: 'Antes de dormir', time: '22:00', icon: 'moon' }
+      ];
+
+      const DEFAULT_MEAL_SLOTS = [
+        { id: 'cafe', label: 'Café da manhã', icon: 'coffee', placeholder: 'Ex.: pão integral, café com leite, mamão' },
+        { id: 'almoco', label: 'Almoço', icon: 'utensils', placeholder: 'Ex.: arroz, feijão, frango grelhado, salada' },
+        { id: 'lanche', label: 'Lanche', icon: 'apple', placeholder: 'Ex.: banana, biscoito água e sal, chá' },
+        { id: 'janta', label: 'Janta', icon: 'soup', placeholder: 'Ex.: sopa de legumes, torrada' }
+      ];
+
+      const DEFAULT_EFFECT_OPTIONS = [
+        'Dor de barriga',
+        'Constipação',
+        'Diarreia',
+        'Enjoo / náusea',
+        'Azia / refluxo',
+        'Gases / inchaço',
+        'Dor de cabeça',
+        'Tontura',
+        'Cansaço / sono',
+        'Sem efeitos'
+      ];
+
+      const DEFAULT_MEDICATIONS = [
+        { id: 'omeprazol', name: 'Omeprazol', periodId: 'antes_cafe', note: '' },
+        { id: 'hidroclorotiazida', name: 'Hidroclorotiazida', periodId: 'depois_cafe', note: '' },
+        { id: 'masterforce', name: 'Masterforce', periodId: 'depois_cafe', note: '' },
+        { id: 'omega3', name: 'Omega3', periodId: 'depois_almoco', note: '' },
+        { id: 'magnesio', name: 'Magnésio', periodId: 'depois_almoco', note: '' },
+        { id: 'sinvascor', name: 'Sinvascor', periodId: 'antes_dormir', note: '' },
+        { id: 'besilapin', name: 'Besilapin', periodId: 'antes_dormir', note: '' },
+        { id: 'rivaroxabana', name: 'Rivaroxabana', periodId: 'antes_dormir', note: '' }
+      ];
+
+      const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      const MONTHS_PT = [
+        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      ];
+      const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+      function toDateKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+
+      function parseDateKey(key) {
+        const parts = key.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function getNowTimeStr() {
+        const now = new Date();
+        return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      }
+
+      function addDays(dateKey, delta) {
+        const d = parseDateKey(dateKey);
+        d.setDate(d.getDate() + delta);
+        return toDateKey(d);
+      }
+
+      function formatDateLong(dateKey) {
+        const d = parseDateKey(dateKey);
+        return WEEKDAYS_SHORT[d.getDay()] + ', ' + d.getDate() + ' de ' + MONTHS_PT[d.getMonth()].toLowerCase();
+      }
+
+      function formatDateShort(dateKey) {
+        const d = parseDateKey(dateKey);
+        return String(d.getDate()).padStart(2, '0') + '/' + MONTHS_SHORT[d.getMonth()];
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function getDefaultState() {
+        return {
+          periods: clone(DEFAULT_PERIODS),
+          medications: clone(DEFAULT_MEDICATIONS),
+          // logs[dateKey] = { [medId]: { taken: true, at: "08:15", by: "Maria" } }
+          logs: {},
+          // vitals[dateKey] = [ { id, time, sys, dia, pulse, temp, spo2, note, by } ]
+          vitals: {},
+          // meals[dateKey] = { cafe: { text, at, by }, almoco: ..., lanche: ..., janta: ... }
+          meals: {},
+          // effects[dateKey] = { tags: ["Dor de barriga"], note: "" }
+          effects: {},
+          // activity = [ { id, dateKey, time, user, action, detail } ]
+          activity: [],
+          knownUsers: [],
+          password: DEFAULT_PASSWORD
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.periods) || !Array.isArray(parsed.medications)) {
+            return getDefaultState();
+          }
+          return {
+            periods: parsed.periods,
+            medications: parsed.medications,
+            logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
+            vitals: parsed.vitals && typeof parsed.vitals === 'object' ? parsed.vitals : {},
+            meals: parsed.meals && typeof parsed.meals === 'object' ? parsed.meals : {},
+            effects: parsed.effects && typeof parsed.effects === 'object' ? parsed.effects : {},
+            activity: Array.isArray(parsed.activity) ? parsed.activity : [],
+            knownUsers: Array.isArray(parsed.knownUsers) ? parsed.knownUsers : [],
+            password: typeof parsed.password === 'string' && parsed.password.length > 0 ? parsed.password : DEFAULT_PASSWORD
+          };
+        } catch (e) {
+          return getDefaultState();
+        }
+      }
+
+      let undoStack = [];
+      let saveStatusTimer = null;
+
+      function pushUndo(label) {
+        try {
+          undoStack.push({ label: label || 'última alteração', snapshot: JSON.stringify(state) });
+          if (undoStack.length > 25) {
+            undoStack.shift();
+          }
+        } catch (e) {}
+      }
+
+      function performUndo() {
+        if (undoStack.length === 0) return;
+        const last = undoStack.pop();
+        try {
+          const restored = JSON.parse(last.snapshot);
+          state = {
+            periods: restored.periods,
+            medications: restored.medications,
+            logs: restored.logs && typeof restored.logs === 'object' ? restored.logs : {},
+            vitals: restored.vitals && typeof restored.vitals === 'object' ? restored.vitals : {},
+            meals: restored.meals && typeof restored.meals === 'object' ? restored.meals : {},
+            effects: restored.effects && typeof restored.effects === 'object' ? restored.effects : {},
+            activity: Array.isArray(restored.activity) ? restored.activity : [],
+            knownUsers: Array.isArray(restored.knownUsers) ? restored.knownUsers : [],
+            password: typeof restored.password === 'string' && restored.password.length > 0 ? restored.password : DEFAULT_PASSWORD
+          };
+          saveState(true);
+          renderApp();
+          showToast('Desfeito: ' + (last.label || 'última alteração'));
+        } catch (e) {
+          showToast('Não foi possível desfazer', 'error');
+        }
+      }
+
+      let sheetsPollTimer = null;
+      let cloudStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
+      let cloudErrorMsg = '';
+      let isApplyingRemote = false;
+      let lastRemoteUpdatedAt = 0;
+
+      function getCloudStatusLabel() {
+        if (cloudStatus === 'synced') return 'Planilha conectada · Sincronizado';
+        if (cloudStatus === 'connecting') return 'Conectando à planilha...';
+        if (cloudStatus === 'error') return 'Erro na planilha · Salvo local';
+        return 'Salvo neste aparelho';
+      }
+
+      function loadSheetsUrl() {
+        if (DEFAULT_SHEETS_URL && DEFAULT_SHEETS_URL.indexOf('https://') === 0) {
+          return DEFAULT_SHEETS_URL.trim();
+        }
+        try {
+          const raw = localStorage.getItem(SHEETS_URL_KEY);
+          if (raw && raw.indexOf('https://') === 0) return raw.trim();
+        } catch (e) {}
+        return '';
+      }
+
+      function saveSheetsUrl(url) {
+        try {
+          if (url) {
+            localStorage.setItem(SHEETS_URL_KEY, url.trim());
+          } else {
+            localStorage.removeItem(SHEETS_URL_KEY);
+          }
+        } catch (e) {}
+      }
+
+      function flashSavedStatus() {
+        const sub = document.getElementById('header-subtitle');
+        if (!sub) return;
+        sub.textContent = cloudStatus === 'synced' ? 'Salvo na Planilha Google agora' : 'Salvo automaticamente agora';
+        if (saveStatusTimer) clearTimeout(saveStatusTimer);
+        saveStatusTimer = setTimeout(function () {
+          sub.textContent = 'Remédios Ba · ' + getCloudStatusLabel();
+        }, 2000);
+      }
+
+      function updateHeaderSubtitle() {
+        const sub = document.getElementById('header-subtitle');
+        if (sub) sub.textContent = 'Remédios Ba · ' + getCloudStatusLabel();
+      }
+
+      function buildCloudPayload() {
+        const nowTs = Date.now();
+        lastRemoteUpdatedAt = nowTs;
+        return {
+          periods: state.periods,
+          medications: state.medications,
+          logs: state.logs,
+          vitals: state.vitals,
+          meals: state.meals,
+          effects: state.effects,
+          activity: state.activity,
+          knownUsers: state.knownUsers,
+          password: state.password,
+          updatedAt: nowTs,
+          updatedBy: currentUser || 'Usuário'
+        };
+      }
+
+      function pushStateToSheets() {
+        const url = loadSheetsUrl();
+        if (!url || isApplyingRemote) return;
+        try {
+          const payload = buildCloudPayload();
+          // text/plain evita preflight CORS no Google Apps Script
+          fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              cloudStatus = 'synced';
+              cloudErrorMsg = '';
+              updateHeaderSubtitle();
+            })
+            .catch(function (err) {
+              cloudStatus = 'error';
+              cloudErrorMsg = (err && err.message) ? err.message : 'Verifique se o Apps Script foi publicado como Qualquer pessoa.';
+              updateHeaderSubtitle();
+            });
+        } catch (e) {
+          cloudStatus = 'error';
+          updateHeaderSubtitle();
+        }
+      }
+
+      function pullStateFromSheets(isManual) {
+        const url = loadSheetsUrl();
+        if (!url) {
+          cloudStatus = 'local';
+          cloudErrorMsg = '';
+          updateHeaderSubtitle();
+          return;
+        }
+        if (isManual) {
+          cloudStatus = 'connecting';
+          updateHeaderSubtitle();
+        }
+        const sep = url.indexOf('?') === -1 ? '?' : '&';
+        fetch(url + sep + 'action=get&_t=' + Date.now(), { method: 'GET' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            cloudStatus = 'synced';
+            cloudErrorMsg = '';
+            if (!data || data.empty) {
+              // Primeira conexão: envia o estado atual para a planilha
+              pushStateToSheets();
+              updateHeaderSubtitle();
+              if (isManual) showToast('Planilha conectada e inicializada!');
+              if (currentTab === 'remedios') renderApp();
+              return;
+            }
+            if (!Array.isArray(data.periods) || !Array.isArray(data.medications)) {
+              updateHeaderSubtitle();
+              return;
+            }
+            const remoteTs = Number(data.updatedAt || 0);
+            if (!isManual && remoteTs > 0 && remoteTs <= lastRemoteUpdatedAt) {
+              updateHeaderSubtitle();
+              return;
+            }
+            lastRemoteUpdatedAt = remoteTs || Date.now();
+            isApplyingRemote = true;
+            state = {
+              periods: data.periods,
+              medications: data.medications,
+              logs: data.logs && typeof data.logs === 'object' ? data.logs : {},
+              vitals: data.vitals && typeof data.vitals === 'object' ? data.vitals : {},
+              meals: data.meals && typeof data.meals === 'object' ? data.meals : {},
+              effects: data.effects && typeof data.effects === 'object' ? data.effects : {},
+              activity: Array.isArray(data.activity) ? data.activity : [],
+              knownUsers: Array.isArray(data.knownUsers) ? data.knownUsers : [],
+              password: typeof data.password === 'string' && data.password.length > 0 ? data.password : DEFAULT_PASSWORD
+            };
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            isApplyingRemote = false;
+            renderApp();
+            if (isManual) showToast('Dados atualizados da planilha!');
+          })
+          .catch(function (err) {
+            cloudStatus = 'error';
+            cloudErrorMsg = (err && err.message) ? err.message : 'Verifique o link /exec e a permissão.';
+            updateHeaderSubtitle();
+            if (isManual) showToast('Não foi possível acessar a planilha', 'error');
+            if (currentTab === 'remedios') renderApp();
+          });
+      }
+
+      function initSheetsSync() {
+        if (sheetsPollTimer) {
+          clearInterval(sheetsPollTimer);
+          sheetsPollTimer = null;
+        }
+        const url = loadSheetsUrl();
+        if (!url) {
+          cloudStatus = 'local';
+          cloudErrorMsg = '';
+          updateHeaderSubtitle();
+          return;
+        }
+        cloudStatus = 'connecting';
+        updateHeaderSubtitle();
+        pullStateFromSheets(false);
+        sheetsPollTimer = setInterval(function () {
+          if (document.visibilityState !== 'hidden') {
+            pullStateFromSheets(false);
+          }
+        }, 15000);
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && loadSheetsUrl()) {
+          pullStateFromSheets(false);
+        }
+      });
+
+      function saveState(skipFlash) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (!skipFlash) flashSavedStatus();
+        } catch (e) {
+          // Ignore storage quota or private mode restrictions
+        }
+        if (!isApplyingRemote) {
+          pushStateToSheets();
+        }
+      }
+
+      const todayKey = toDateKey(new Date());
+      function loadSessionUser() {
+        try {
+          return sessionStorage.getItem(SESSION_USER_KEY) || localStorage.getItem(SESSION_USER_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function saveSessionUser(name) {
+        try {
+          if (name) {
+            sessionStorage.setItem(SESSION_USER_KEY, name);
+            localStorage.setItem(SESSION_USER_KEY, name);
+          } else {
+            sessionStorage.removeItem(SESSION_USER_KEY);
+            localStorage.removeItem(SESSION_USER_KEY);
+          }
+        } catch (e) {}
+      }
+
+      function recordActivity(dateKey, action, detail) {
+        const user = currentUser || 'Usuário';
+        const entry = {
+          id: 'act_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          dateKey: dateKey || todayKey,
+          time: getNowTimeStr(),
+          recordedDate: todayKey,
+          user: user,
+          action: action,
+          detail: detail || ''
+        };
+        state.activity.unshift(entry);
+        if (state.activity.length > 200) {
+          state.activity = state.activity.slice(0, 200);
+        }
+      }
+
+      let state = loadState();
+      let currentUser = loadSessionUser();
+      let currentTab = 'hoje';
+      let selectedDate = todayKey;
+      let calendarMonth = new Date(parseDateKey(todayKey).getFullYear(), parseDateKey(todayKey).getMonth(), 1);
+      let activeChartMetric = 'pa'; // 'pa' | 'temp' | 'spo2'
+      let chartInstance = null;
+
+      function getDayLog(dateKey) {
+        return state.logs[dateKey] || {};
+      }
+
+      function getDayVitals(dateKey) {
+        const list = state.vitals[dateKey] || [];
+        return list.slice().sort(function (a, b) {
+          return (a.time || '').localeCompare(b.time || '');
+        });
+      }
+
+      function getDayStats(dateKey) {
+        const total = state.medications.length;
+        const dayLog = getDayLog(dateKey);
+        let taken = 0;
+        for (let i = 0; i < state.medications.length; i++) {
+          const m = state.medications[i];
+          if (dayLog[m.id] && dayLog[m.id].taken) taken++;
+        }
+        const pct = total > 0 ? Math.round((taken / total) * 100) : 0;
+        const vitalsCount = (state.vitals[dateKey] || []).length;
+        return { taken, total, pct, vitalsCount };
+      }
+
+      function showToast(msg, type, allowUndo) {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        const bg = type === 'error' ? 'bg-rose-700' : 'bg-slate-800';
+        el.className = 'toast-enter pointer-events-auto ' + bg + ' text-white text-sm font-medium px-4 py-2.5 rounded-2xl shadow-lg max-w-full flex items-center justify-between gap-3';
+        const span = document.createElement('span');
+        span.className = 'text-left leading-snug';
+        span.textContent = msg;
+        el.appendChild(span);
+
+        if (allowUndo && undoStack.length > 0) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shrink-0 text-xs font-bold text-brand-200 hover:text-white underline underline-offset-2';
+          btn.textContent = 'Desfazer';
+          btn.onclick = function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            performUndo();
+          };
+          el.appendChild(btn);
+        }
+
+        root.appendChild(el);
+        const duration = allowUndo ? 4500 : 2300;
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 220);
+        }, duration);
+      }
+
+      function closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        root.innerHTML = '';
+      }
+
+      function openModal(html) {
+        const root = document.getElementById('modal-root');
+        root.innerHTML = html;
+        root.classList.remove('hidden');
+        if (window.lucide && window.lucide.createIcons) {
+          window.lucide.createIcons();
+        }
+        root.onclick = function (e) {
+          if (e.target === root) closeModal();
+        };
+      }
+
+      function openConfirmModal(title, message, confirmLabel, onConfirm, isDanger, requirePassword) {
+        const btnClass = isDanger
+          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+          : 'bg-brand-600 hover:bg-brand-700 text-white';
+        const pwdBlock = requirePassword
+          ? '<div class="mt-4">' +
+              '<label class="block text-xs font-semibold text-slate-700 mb-1">Digite a senha para confirmar</label>' +
+              '<input id="confirm-pwd-input" type="password" placeholder="Senha padrão" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-rose-500 outline-none" />' +
+              '<p id="confirm-pwd-error" class="hidden text-xs font-semibold text-rose-600 mt-1"></p>' +
+            '</div>'
+          : '';
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<h3 class="text-lg font-bold text-slate-900">' + escapeHtml(title) + '</h3>' +
+            '<p class="text-sm text-slate-600 mt-1.5 leading-relaxed">' + escapeHtml(message) + '</p>' +
+            pwdBlock +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-ok" class="flex-1 py-3 rounded-2xl font-semibold text-sm ' + btnClass + '">' + escapeHtml(confirmLabel) + '</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-cancel').onclick = closeModal;
+        if (requirePassword) {
+          const inp = document.getElementById('confirm-pwd-input');
+          setTimeout(function () { if (inp) inp.focus(); }, 60);
+        }
+        document.getElementById('modal-ok').onclick = function () {
+          if (requirePassword) {
+            const val = document.getElementById('confirm-pwd-input').value;
+            const errEl = document.getElementById('confirm-pwd-error');
+            if (val !== state.password) {
+              errEl.textContent = 'Senha incorreta. Nada foi alterado.';
+              errEl.classList.remove('hidden');
+              return;
+            }
+          }
+          closeModal();
+          onConfirm();
+        };
+      }
+
+      function destroyChart() {
+        if (chartInstance) {
+          chartInstance.destroy();
+          chartInstance = null;
+        }
+      }
+
+      function updateNavUI() {
+        const buttons = document.querySelectorAll('.nav-btn');
+        buttons.forEach(function (btn) {
+          const tab = btn.getAttribute('data-tab');
+          if (tab === currentTab) {
+            btn.className = 'nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-brand-700';
+          } else {
+            btn.className = 'nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500';
+          }
+        });
+        const goToday = document.getElementById('btn-go-today');
+        if (selectedDate !== todayKey && currentTab !== 'remedios') {
+          goToday.classList.remove('hidden');
+        } else {
+          goToday.classList.add('hidden');
+        }
+        const userLabel = document.getElementById('header-user-name');
+        if (userLabel) {
+          userLabel.textContent = currentUser || 'Entrar';
+        }
+        const undoBtn = document.getElementById('btn-undo');
+        if (undoBtn) {
+          if (undoStack.length > 0 && currentUser) {
+            undoBtn.classList.remove('hidden');
+            undoBtn.classList.add('inline-flex');
+          } else {
+            undoBtn.classList.add('hidden');
+            undoBtn.classList.remove('inline-flex');
+          }
+        }
+      }
+
+      function renderIcons() {
+        if (window.lucide && window.lucide.createIcons) {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ---- VIEW 1: DIÁRIO (Hoje / Dia selecionado) ----
+      function renderDailyView(container) {
+        const stats = getDayStats(selectedDate);
+        const dayLog = getDayLog(selectedDate);
+        const vitals = getDayVitals(selectedDate);
+        const isToday = selectedDate === todayKey;
+        const isPast = selectedDate < todayKey;
+        const dateLabel = isToday ? 'Hoje' : isPast ? 'Dia anterior' : 'Dia futuro';
+
+        // Week strip centered around selectedDate (3 before, selected, 3 after)
+        let weekStripHtml = '';
+        for (let i = -3; i <= 3; i++) {
+          const dk = addDays(selectedDate, i);
+          const d = parseDateKey(dk);
+          const st = getDayStats(dk);
+          const active = dk === selectedDate;
+          const isDkToday = dk === todayKey;
+          const isDkPast = dk < todayKey;
+
+          let dotColor = 'bg-slate-200';
+          if (st.total > 0 && st.taken === st.total) dotColor = 'bg-emerald-500';
+          else if (st.taken > 0) dotColor = 'bg-amber-500';
+          else if (isDkPast) dotColor = 'bg-rose-300';
+
+          const boxClass = active
+            ? 'bg-brand-700 text-white shadow-sm'
+            : isDkToday
+              ? 'bg-brand-50 text-brand-800 border border-brand-300'
+              : 'bg-white text-slate-700 border border-slate-200';
+
+          weekStripHtml +=
+            '<button data-select-date="' + dk + '" class="flex flex-col items-center justify-center py-2 px-1 rounded-2xl min-w-[44px] flex-1 transition ' + boxClass + '">' +
+              '<span class="text-[11px] font-medium ' + (active ? 'text-brand-100' : 'text-slate-500') + '">' + WEEKDAYS_SHORT[d.getDay()].slice(0, 3) + '</span>' +
+              '<span class="text-sm font-bold mt-0.5">' + d.getDate() + '</span>' +
+              '<span class="w-1.5 h-1.5 rounded-full mt-1 ' + (active ? 'bg-white' : dotColor) + '"></span>' +
+            '</button>';
+        }
+
+        const progressColor = stats.pct === 100 && stats.total > 0 ? 'bg-emerald-500' : 'bg-brand-500';
+        const badgeText = stats.total === 0
+          ? 'Sem remédios'
+          : stats.taken === stats.total
+            ? 'Tudo certo!'
+            : (stats.total - stats.taken) + ' pendente' + ((stats.total - stats.taken) > 1 ? 's' : '');
+        const badgeClass = stats.taken === stats.total && stats.total > 0
+          ? 'bg-emerald-100 text-emerald-800'
+          : isPast && stats.taken < stats.total
+            ? 'bg-rose-100 text-rose-800'
+            : 'bg-amber-100 text-amber-800';
+
+        let html =
+          '<div class="fade-in space-y-4">' +
+            // Date navigator
+            '<div class="flex items-center justify-between bg-white rounded-2xl border border-slate-200 px-2 py-2 shadow-sm">' +
+              '<button id="day-prev" aria-label="Dia anterior" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200">' +
+                '<i data-lucide="chevron-left" class="w-5 h-5"></i>' +
+              '</button>' +
+              '<div class="text-center">' +
+                '<div class="text-[11px] uppercase tracking-wider font-semibold text-brand-700">' + dateLabel + '</div>' +
+                '<div class="text-base font-bold text-slate-900">' + escapeHtml(formatDateLong(selectedDate)) + '</div>' +
+              '</div>' +
+              '<button id="day-next" aria-label="Próximo dia" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 active:bg-slate-200">' +
+                '<i data-lucide="chevron-right" class="w-5 h-5"></i>' +
+              '</button>' +
+            '</div>' +
+
+            // Week strip
+            '<div class="flex gap-1.5">' + weekStripHtml + '</div>' +
+
+            // Progress Summary Card
+            '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<div>' +
+                  '<div class="text-xs font-medium text-slate-500">Progresso do dia</div>' +
+                  '<div class="text-xl font-bold text-slate-900 mt-0.5">' + stats.taken + ' de ' + stats.total + ' tomados</div>' +
+                '</div>' +
+                '<span class="text-xs font-bold px-3 py-1 rounded-full ' + badgeClass + '">' + badgeText + '</span>' +
+              '</div>' +
+              '<div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mt-3">' +
+                '<div class="h-full ' + progressColor + ' rounded-full transition-all duration-300" style="width:' + stats.pct + '%"></div>' +
+              '</div>' +
+            '</div>';
+
+        // Medication Periods
+        state.periods.forEach(function (period) {
+          const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+          if (meds.length === 0) return;
+
+          const periodTaken = meds.filter(function (m) { return dayLog[m.id] && dayLog[m.id].taken; }).length;
+          const allPeriodTaken = periodTaken === meds.length;
+
+          html +=
+            '<section class="space-y-2">' +
+              '<div class="flex items-center justify-between px-1">' +
+                '<div class="flex items-center gap-2 min-w-0">' +
+                  '<div class="w-8 h-8 rounded-xl ' + (allPeriodTaken ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700') + ' flex items-center justify-center shrink-0">' +
+                    '<i data-lucide="' + escapeHtml(period.icon || 'clock') + '" class="w-4 h-4"></i>' +
+                  '</div>' +
+                  '<h2 class="text-sm font-bold text-slate-800 truncate">' + escapeHtml(period.label) + '</h2>' +
+                '</div>' +
+                '<button data-edit-period-time="' + escapeHtml(period.id) + '" class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-brand-400">' +
+                  '<i data-lucide="clock" class="w-3.5 h-3.5"></i>' +
+                  '<span>' + escapeHtml(period.time || '--:--') + '</span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="space-y-2">';
+
+          meds.forEach(function (med) {
+            const entry = dayLog[med.id];
+            const isTaken = Boolean(entry && entry.taken);
+            const cardCls = isTaken
+              ? 'bg-emerald-50/80 border-emerald-300'
+              : 'bg-white border-slate-200 hover:border-brand-300';
+            const checkCls = isTaken
+              ? 'bg-emerald-600 border-emerald-600 text-white'
+              : 'bg-white border-slate-300 text-transparent';
+
+            html +=
+              '<button data-toggle-med="' + escapeHtml(med.id) + '" class="med-card w-full text-left flex items-center gap-3.5 p-3.5 rounded-2xl border shadow-sm min-h-[64px] ' + cardCls + '">' +
+                '<span class="check-pop w-9 h-9 rounded-full border-2 flex items-center justify-center shrink-0 ' + checkCls + '">' +
+                  '<i data-lucide="check" class="w-5 h-5 stroke-[3]"></i>' +
+                '</span>' +
+                '<span class="flex-1 min-w-0">' +
+                  '<span class="block text-base font-bold leading-snug ' + (isTaken ? 'text-emerald-900 line-through decoration-emerald-600/60' : 'text-slate-900') + '">' +
+                    escapeHtml(med.name) +
+                  '</span>' +
+                  (med.note
+                    ? '<span class="block text-xs text-slate-500 mt-0.5 truncate">' + escapeHtml(med.note) + '</span>'
+                    : '') +
+                  '<span class="block text-xs font-medium mt-0.5 ' + (isTaken ? 'text-emerald-700' : 'text-slate-500') + '">' +
+                    (isTaken
+                      ? ('Tomado às ' + escapeHtml(entry.at || '--:--') + (entry.by ? (' · por ' + escapeHtml(entry.by)) : ''))
+                      : 'Toque para marcar como tomado') +
+                  '</span>' +
+                '</span>' +
+              '</button>';
+          });
+
+          html += '</div></section>';
+        });
+
+        // Quick Vital Signs Summary Card
+        const latestVital = vitals.length > 0 ? vitals[vitals.length - 1] : null;
+        html +=
+          '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="flex items-center gap-2">' +
+                '<div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">' +
+                  '<i data-lucide="activity" class="w-4 h-4"></i>' +
+                '</div>' +
+                '<div>' +
+                  '<h2 class="text-sm font-bold text-slate-800">Sinais vitais do dia</h2>' +
+                  '<p class="text-xs text-slate-500">' + (vitals.length > 0 ? (vitals.length + ' mediç' + (vitals.length > 1 ? 'ões registradas' : 'ão registrada')) : 'Nenhuma medição registrada ainda') + '</p>' +
+                '</div>' +
+              '</div>' +
+              '<button id="quick-add-vital" class="text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white px-3 py-2 rounded-xl flex items-center gap-1">' +
+                '<i data-lucide="plus" class="w-3.5 h-3.5"></i>' +
+                '<span>Medir</span>' +
+              '</button>' +
+            '</div>';
+
+        if (latestVital) {
+          html +=
+            '<div class="grid grid-cols-3 gap-2 pt-1">' +
+              '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                '<div class="text-[11px] font-medium text-slate-500">Pressão</div>' +
+                '<div class="text-sm font-bold text-slate-900 mt-0.5">' + (latestVital.sys && latestVital.dia ? (escapeHtml(latestVital.sys) + '/' + escapeHtml(latestVital.dia)) : '—') + '</div>' +
+                '<div class="text-[10px] text-slate-400">mmHg</div>' +
+              '</div>' +
+              '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                '<div class="text-[11px] font-medium text-slate-500">Temp.</div>' +
+                '<div class="text-sm font-bold text-slate-900 mt-0.5">' + (latestVital.temp ? (escapeHtml(String(latestVital.temp).replace('.', ',')) + '°C') : '—') + '</div>' +
+                '<div class="text-[10px] text-slate-400">' + escapeHtml(latestVital.time || '') + '</div>' +
+              '</div>' +
+              '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                '<div class="text-[11px] font-medium text-slate-500">Saturação</div>' +
+                '<div class="text-sm font-bold text-slate-900 mt-0.5">' + (latestVital.spo2 ? (escapeHtml(latestVital.spo2) + '%') : '—') + '</div>' +
+                '<div class="text-[10px] text-slate-400">SpO₂</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        html += '</section>';
+
+        const dayActivity = (state.activity || []).filter(function (a) { return a.dateKey === selectedDate; }).slice(0, 6);
+        if (dayActivity.length > 0) {
+          html +=
+            '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+              '<div class="flex items-center justify-between">' +
+                '<div class="flex items-center gap-2">' +
+                  '<div class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">' +
+                    '<i data-lucide="history" class="w-4 h-4"></i>' +
+                  '</div>' +
+                  '<h2 class="text-sm font-bold text-slate-800">Registro de alterações</h2>' +
+                '</div>' +
+                '<button id="btn-open-all-activity" class="text-xs font-semibold text-brand-700 hover:underline">Ver tudo</button>' +
+              '</div>' +
+              '<div class="divide-y divide-slate-100">' +
+                dayActivity.map(function (a) {
+                  const isUncheck = a.action.indexOf('Desmarcou') === 0 || a.action.indexOf('Excluiu') === 0 || a.action.indexOf('Removeu') === 0;
+                  return '<div class="py-2 flex items-start justify-between gap-2 text-xs">' +
+                    '<div class="min-w-0">' +
+                      '<span class="font-bold text-slate-900">' + escapeHtml(a.user) + '</span> ' +
+                      '<span class="' + (isUncheck ? 'text-rose-700 font-medium' : 'text-slate-700') + '">' + escapeHtml(a.action) + '</span>' +
+                      (a.detail ? '<span class="text-slate-500"> · ' + escapeHtml(a.detail) + '</span>' : '') +
+                    '</div>' +
+                    '<span class="shrink-0 text-[11px] text-slate-400">' + escapeHtml(a.time || '') + '</span>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</section>';
+        }
+
+        html += '</div>';
+
+        container.innerHTML = html;
+
+        const openAllActBtn = document.getElementById('btn-open-all-activity');
+        if (openAllActBtn) {
+          openAllActBtn.onclick = openActivityModal;
+        }
+
+        document.getElementById('day-prev').onclick = function () {
+          selectedDate = addDays(selectedDate, -1);
+          renderApp();
+        };
+        document.getElementById('day-next').onclick = function () {
+          selectedDate = addDays(selectedDate, 1);
+          renderApp();
+        };
+        document.getElementById('quick-add-vital').onclick = function () {
+          openVitalModal();
+        };
+        container.querySelectorAll('[data-select-date]').forEach(function (el) {
+          el.onclick = function () {
+            selectedDate = el.getAttribute('data-select-date');
+            renderApp();
+          };
+        });
+        container.querySelectorAll('[data-toggle-med]').forEach(function (el) {
+          el.onclick = function () {
+            const medId = el.getAttribute('data-toggle-med');
+            toggleMedication(selectedDate, medId);
+          };
+        });
+        container.querySelectorAll('[data-edit-period-time]').forEach(function (el) {
+          el.onclick = function () {
+            openPeriodTimeModal(el.getAttribute('data-edit-period-time'));
+          };
+        });
+      }
+
+      function toggleMedication(dateKey, medId) {
+        const med = state.medications.find(function (m) { return m.id === medId; });
+        const medName = med ? med.name : 'remédio';
+        if (!state.logs[dateKey]) state.logs[dateKey] = {};
+        const current = state.logs[dateKey][medId];
+        if (current && current.taken) {
+          pushUndo('desmarcou ' + medName);
+          delete state.logs[dateKey][medId];
+          if (Object.keys(state.logs[dateKey]).length === 0) {
+            delete state.logs[dateKey];
+          }
+          recordActivity(dateKey, 'Desmarcou ' + medName, '');
+          saveState();
+          renderApp();
+          showToast('Desmarcado por ' + (currentUser || 'Usuário'), null, true);
+        } else {
+          pushUndo('marcou ' + medName);
+          const at = getNowTimeStr();
+          state.logs[dateKey][medId] = { taken: true, at: at, by: currentUser || 'Usuário' };
+          recordActivity(dateKey, 'Marcou ' + medName, '');
+          saveState();
+          renderApp();
+          const st = getDayStats(dateKey);
+          if (st.total > 0 && st.taken === st.total) {
+            showToast('Todos os remédios de ' + formatDateShort(dateKey) + ' foram tomados!', null, true);
+          } else {
+            showToast('Marcado às ' + at + ' por ' + (currentUser || 'Usuário'), null, true);
+          }
+        }
+      }
+
+      function openPeriodTimeModal(periodId) {
+        const period = state.periods.find(function (p) { return p.id === periodId; });
+        if (!period) return;
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<h3 class="text-lg font-bold text-slate-900">Horário sugerido</h3>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<p class="text-sm text-slate-600 mt-1">' + escapeHtml(period.label) + '</p>' +
+            '<div class="mt-4">' +
+              '<label class="block text-xs font-semibold text-slate-600 mb-1.5">Horário</label>' +
+              '<input id="period-time-input" type="time" value="' + escapeHtml(period.time || '08:00') + '" class="w-full px-4 py-3 text-lg font-bold rounded-2xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none" />' +
+            '</div>' +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">Salvar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const val = document.getElementById('period-time-input').value;
+          if (val) {
+            pushUndo('alteração de horário');
+            period.time = val;
+            recordActivity(selectedDate, 'Alterou horário', period.label + ' → ' + val);
+            saveState();
+            closeModal();
+            renderApp();
+            showToast('Horário atualizado para ' + val, null, true);
+          }
+        };
+      }
+
+      // ---- VIEW 2: CALENDÁRIO ----
+      function renderCalendarView(container) {
+        const year = calendarMonth.getFullYear();
+        const month = calendarMonth.getMonth();
+        const firstDay = new Date(year, month, 1);
+        const startWeekday = firstDay.getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        let completeDays = 0;
+        let partialDays = 0;
+        let vitalsDays = 0;
+
+        let cellsHtml = '';
+        for (let b = 0; b < startWeekday; b++) {
+          cellsHtml += '<div class="h-12"></div>';
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dk = toDateKey(new Date(year, month, day));
+          const st = getDayStats(dk);
+          const isToday = dk === todayKey;
+          const isSelected = dk === selectedDate;
+          const isPast = dk < todayKey;
+
+          if (st.total > 0 && st.taken === st.total) completeDays++;
+          else if (st.taken > 0) partialDays++;
+          if (st.vitalsCount > 0) vitalsDays++;
+
+          let bgCls = 'bg-slate-50 text-slate-700';
+          let dotHtml = '';
+
+          if (st.total > 0 && st.taken === st.total) {
+            bgCls = 'bg-emerald-100 text-emerald-900 font-bold';
+          } else if (st.taken > 0) {
+            bgCls = 'bg-amber-100 text-amber-900 font-bold';
+          } else if (isPast) {
+            bgCls = 'bg-slate-100 text-slate-400';
+          } else {
+            bgCls = 'bg-white text-slate-700 border border-slate-100';
+          }
+
+          const dayEffects = (state.effects && state.effects[dk] && Array.isArray(state.effects[dk].tags)) ? state.effects[dk].tags : [];
+          const hasSymptom = dayEffects.some(function (t) { return t !== 'Sem efeitos'; });
+          const hasMeals = Boolean(state.meals && state.meals[dk] && Object.keys(state.meals[dk]).some(function (k) { return state.meals[dk][k] && state.meals[dk][k].text; }));
+
+          if (hasSymptom) {
+            dotHtml += '<span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>';
+          } else if (hasMeals) {
+            dotHtml += '<span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>';
+          }
+          if (st.vitalsCount > 0) {
+            dotHtml += '<span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>';
+          } else if (st.taken > 0 && st.taken < st.total) {
+            dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>';
+          } else if (st.total > 0 && st.taken === st.total) {
+            dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>';
+          } else if (isPast) {
+            dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-rose-300"></span>';
+          }
+
+          const ringCls = isSelected
+            ? 'ring-2 ring-brand-700 ring-offset-1'
+            : isToday
+              ? 'ring-2 ring-brand-400'
+              : '';
+
+          cellsHtml +=
+            '<button data-cal-day="' + dk + '" class="h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ' + bgCls + ' ' + ringCls + '">' +
+              '<span class="text-sm leading-none ' + (isPast && st.taken === 0 ? 'line-through decoration-slate-300' : '') + '">' + day + '</span>' +
+              '<span class="h-1.5 flex items-center gap-0.5">' + dotHtml + '</span>' +
+            '</button>';
+        }
+
+        const selStats = getDayStats(selectedDate);
+        const selLog = getDayLog(selectedDate);
+        const selVitals = getDayVitals(selectedDate);
+        const selMeals = (state.meals && state.meals[selectedDate]) || {};
+        const selEffects = (state.effects && state.effects[selectedDate]) || { tags: [], note: '' };
+        const selMealsFilled = DEFAULT_MEAL_SLOTS.filter(function (s) { return selMeals[s.id] && selMeals[s.id].text; }).length;
+        const selEffectTags = Array.isArray(selEffects.tags) ? selEffects.tags : [];
+        const selIsPast = selectedDate < todayKey;
+        const selIsToday = selectedDate === todayKey;
+
+        let medsSummaryHtml = '';
+        state.medications.forEach(function (m) {
+          const entry = selLog[m.id];
+          const taken = Boolean(entry && entry.taken);
+          medsSummaryHtml +=
+            '<span class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ' +
+              (taken ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600') + '">' +
+              '<i data-lucide="' + (taken ? 'check' : 'circle') + '" class="w-3 h-3"></i>' +
+              escapeHtml(m.name) +
+            '</span>';
+        });
+
+        let html =
+          '<div class="fade-in space-y-4">' +
+            // Monthly Summary Chips
+            '<div class="grid grid-cols-3 gap-2">' +
+              '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">' +
+                '<div class="text-lg font-bold text-emerald-700">' + completeDays + '</div>' +
+                '<div class="text-[11px] font-medium text-slate-500">Completos</div>' +
+              '</div>' +
+              '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">' +
+                '<div class="text-lg font-bold text-amber-600">' + partialDays + '</div>' +
+                '<div class="text-[11px] font-medium text-slate-500">Parciais</div>' +
+              '</div>' +
+              '<div class="bg-white rounded-2xl border border-slate-200 p-3 text-center shadow-sm">' +
+                '<div class="text-lg font-bold text-sky-700">' + vitalsDays + '</div>' +
+                '<div class="text-[11px] font-medium text-slate-500">Com sinais</div>' +
+              '</div>' +
+            '</div>' +
+
+            // Calendar Card
+            '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">' +
+              '<div class="flex items-center justify-between mb-3">' +
+                '<button id="cal-prev" aria-label="Mês anterior" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 text-slate-600">' +
+                  '<i data-lucide="chevron-left" class="w-5 h-5"></i>' +
+                '</button>' +
+                '<h2 class="text-base font-bold text-slate-900">' + MONTHS_PT[month] + ' de ' + year + '</h2>' +
+                '<button id="cal-next" aria-label="Próximo mês" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 text-slate-600">' +
+                  '<i data-lucide="chevron-right" class="w-5 h-5"></i>' +
+                '</button>' +
+              '</div>' +
+              '<div class="grid grid-cols-7 gap-1 text-center mb-1.5">' +
+                WEEKDAYS_SHORT.map(function (w) {
+                  return '<div class="text-[11px] font-semibold text-slate-400">' + w + '</div>';
+                }).join('') +
+              '</div>' +
+              '<div class="grid grid-cols-7 gap-1.5">' + cellsHtml + '</div>' +
+              '<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Completo</span>' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Parcial</span>' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-300"></span>Passou s/ check</span>' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Sinais vitais</span>' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Efeitos</span>' +
+                '<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span>Cardápio</span>' +
+              '</div>' +
+            '</div>' +
+
+            // Selected Day Preview Panel
+            '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div>' +
+                  '<div class="text-xs font-semibold text-brand-700">' + (selIsToday ? 'Hoje' : selIsPast ? 'Dia que já passou' : 'Dia futuro') + '</div>' +
+                  '<h3 class="text-base font-bold text-slate-900">' + escapeHtml(formatDateLong(selectedDate)) + '</h3>' +
+                  '<p class="text-xs text-slate-500 mt-0.5">' + selStats.taken + ' de ' + selStats.total + ' remédios · ' + selVitals.length + ' sinais · ' + selMealsFilled + '/4 refeições</p>' +
+                '</div>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1.5">' + medsSummaryHtml + '</div>' +
+              (selVitals.length > 0
+                ? '<div class="bg-sky-50/70 rounded-xl p-2.5 text-xs text-sky-900 space-y-1">' +
+                    selVitals.map(function (v) {
+                      const parts = [];
+                      if (v.sys && v.dia) parts.push('PA ' + v.sys + '/' + v.dia);
+                      if (v.temp) parts.push(String(v.temp).replace('.', ',') + '°C');
+                      if (v.spo2) parts.push('SpO₂ ' + v.spo2 + '%');
+                      return '<div><strong>' + escapeHtml(v.time || '--:--') + '</strong> · ' + escapeHtml(parts.join(' · ')) + '</div>';
+                    }).join('') +
+                  '</div>'
+                : '') +
+              (selEffectTags.length > 0
+                ? '<div class="flex flex-wrap gap-1.5">' +
+                    selEffectTags.map(function (t) {
+                      const ok = t === 'Sem efeitos';
+                      return '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ' + (ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200') + '">' + escapeHtml(t) + '</span>';
+                    }).join('') +
+                  '</div>'
+                : '') +
+              '<div class="grid grid-cols-3 gap-2 pt-1">' +
+                '<button id="cal-open-daily" class="py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold">Remédios</button>' +
+                '<button id="cal-open-vitals" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold">Sinais</button>' +
+                '<button id="cal-open-meals" class="py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold">Cardápio</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+
+        container.innerHTML = html;
+
+        document.getElementById('cal-prev').onclick = function () {
+          calendarMonth = new Date(year, month - 1, 1);
+          renderApp();
+        };
+        document.getElementById('cal-next').onclick = function () {
+          calendarMonth = new Date(year, month + 1, 1);
+          renderApp();
+        };
+        container.querySelectorAll('[data-cal-day]').forEach(function (el) {
+          el.onclick = function () {
+            selectedDate = el.getAttribute('data-cal-day');
+            renderApp();
+          };
+        });
+        document.getElementById('cal-open-daily').onclick = function () {
+          currentTab = 'hoje';
+          renderApp();
+        };
+        document.getElementById('cal-open-vitals').onclick = function () {
+          currentTab = 'sinais';
+          renderApp();
+        };
+        document.getElementById('cal-open-meals').onclick = function () {
+          currentTab = 'cardapio';
+          renderApp();
+        };
+      }
+
+      // ---- VIEW 3: SINAIS VITAIS ----
+      function renderVitalsView(container) {
+        const vitals = getDayVitals(selectedDate);
+
+        let listHtml = '';
+        if (vitals.length === 0) {
+          listHtml =
+            '<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center">' +
+              '<div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto mb-2">' +
+                '<i data-lucide="heart-pulse" class="w-6 h-6"></i>' +
+              '</div>' +
+              '<p class="text-sm font-semibold text-slate-700">Nenhuma medição em ' + escapeHtml(formatDateShort(selectedDate)) + '</p>' +
+              '<p class="text-xs text-slate-500 mt-1">Toque em "Nova medição" para registrar pressão, temperatura ou saturação.</p>' +
+            '</div>';
+        } else {
+          vitals.forEach(function (v) {
+            listHtml +=
+              '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+                '<div class="flex items-center justify-between">' +
+                  '<div class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">' +
+                    '<i data-lucide="clock" class="w-4 h-4 text-sky-600"></i>' +
+                    '<span>' + escapeHtml(v.time || '--:--') + '</span>' +
+                    (v.by ? '<span class="text-[11px] font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">' + escapeHtml(v.by) + '</span>' : '') +
+                    (v.note ? '<span class="text-xs font-normal text-slate-500">· ' + escapeHtml(v.note) + '</span>' : '') +
+                  '</div>' +
+                  '<button data-delete-vital="' + escapeHtml(v.id) + '" aria-label="Excluir medição" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center">' +
+                    '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+                  '</button>' +
+                '</div>' +
+                '<div class="grid grid-cols-3 gap-2">' +
+                  '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                    '<div class="text-[11px] font-medium text-slate-500">Pressão</div>' +
+                    '<div class="text-base font-bold text-slate-900 mt-0.5">' + (v.sys && v.dia ? (escapeHtml(v.sys) + '/' + escapeHtml(v.dia)) : '—') + '</div>' +
+                    '<div class="text-[10px] text-slate-400">' + (v.pulse ? (escapeHtml(v.pulse) + ' bpm') : 'mmHg') + '</div>' +
+                  '</div>' +
+                  '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                    '<div class="text-[11px] font-medium text-slate-500">Temperatura</div>' +
+                    '<div class="text-base font-bold text-slate-900 mt-0.5">' + (v.temp ? (escapeHtml(String(v.temp).replace('.', ',')) + '°C') : '—') + '</div>' +
+                    '<div class="text-[10px] text-slate-400">Celsius</div>' +
+                  '</div>' +
+                  '<div class="bg-slate-50 rounded-xl p-2.5 text-center">' +
+                    '<div class="text-[11px] font-medium text-slate-500">Saturação</div>' +
+                    '<div class="text-base font-bold text-slate-900 mt-0.5">' + (v.spo2 ? (escapeHtml(v.spo2) + '%') : '—') + '</div>' +
+                    '<div class="text-[10px] text-slate-400">SpO₂</div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+          });
+        }
+
+        const allEntriesCount = Object.keys(state.vitals).reduce(function (acc, k) {
+          return acc + (state.vitals[k] ? state.vitals[k].length : 0);
+        }, 0);
+
+        let html =
+          '<div class="fade-in space-y-4">' +
+            // Date navigator
+            '<div class="flex items-center justify-between bg-white rounded-2xl border border-slate-200 px-2 py-2 shadow-sm">' +
+              '<button id="vit-prev" aria-label="Dia anterior" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100">' +
+                '<i data-lucide="chevron-left" class="w-5 h-5"></i>' +
+              '</button>' +
+              '<div class="text-center">' +
+                '<div class="text-[11px] uppercase tracking-wider font-semibold text-sky-700">Sinais vitais</div>' +
+                '<div class="text-base font-bold text-slate-900">' + escapeHtml(formatDateLong(selectedDate)) + '</div>' +
+              '</div>' +
+              '<button id="vit-next" aria-label="Próximo dia" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100">' +
+                '<i data-lucide="chevron-right" class="w-5 h-5"></i>' +
+              '</button>' +
+            '</div>' +
+
+            '<button id="btn-new-vital" class="w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2">' +
+              '<i data-lucide="plus-circle" class="w-5 h-5"></i>' +
+              '<span>Nova medição neste dia</span>' +
+            '</button>' +
+
+            '<div class="space-y-2.5">' + listHtml + '</div>' +
+
+            // Chart Section
+            '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<h2 class="text-sm font-bold text-slate-800">Evolução registrada</h2>' +
+                '<div class="flex bg-slate-100 rounded-xl p-0.5 text-xs font-semibold">' +
+                  '<button data-chart-metric="pa" class="px-2.5 py-1 rounded-lg ' + (activeChartMetric === 'pa' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500') + '">PA</button>' +
+                  '<button data-chart-metric="temp" class="px-2.5 py-1 rounded-lg ' + (activeChartMetric === 'temp' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500') + '">Temp</button>' +
+                  '<button data-chart-metric="spo2" class="px-2.5 py-1 rounded-lg ' + (activeChartMetric === 'spo2' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500') + '">SpO₂</button>' +
+                '</div>' +
+              '</div>' +
+              (allEntriesCount > 0
+                ? '<div class="chart-wrap"><canvas id="vitals-chart"></canvas></div>'
+                : '<p class="text-xs text-slate-500 text-center py-6">O gráfico aparecerá aqui assim que você registrar a primeira medição.</p>') +
+            '</section>' +
+          '</div>';
+
+        container.innerHTML = html;
+
+        document.getElementById('vit-prev').onclick = function () {
+          selectedDate = addDays(selectedDate, -1);
+          renderApp();
+        };
+        document.getElementById('vit-next').onclick = function () {
+          selectedDate = addDays(selectedDate, 1);
+          renderApp();
+        };
+        document.getElementById('btn-new-vital').onclick = function () {
+          openVitalModal();
+        };
+        container.querySelectorAll('[data-delete-vital]').forEach(function (btn) {
+          btn.onclick = function () {
+            const vid = btn.getAttribute('data-delete-vital');
+            openConfirmModal(
+              'Excluir medição?',
+              'Essa medição de sinais vitais será removida deste dia.',
+              'Excluir',
+              function () {
+                pushUndo('exclusão de medição');
+                const list = state.vitals[selectedDate] || [];
+                const target = list.find(function (item) { return item.id === vid; });
+                state.vitals[selectedDate] = list.filter(function (item) { return item.id !== vid; });
+                if (state.vitals[selectedDate].length === 0) delete state.vitals[selectedDate];
+                recordActivity(selectedDate, 'Excluiu medição de sinais vitais', target && target.time ? ('horário ' + target.time) : '');
+                saveState();
+                renderApp();
+                showToast('Medição excluída', null, true);
+              },
+              true,
+              true
+            );
+          };
+        });
+        container.querySelectorAll('[data-chart-metric]').forEach(function (btn) {
+          btn.onclick = function () {
+            activeChartMetric = btn.getAttribute('data-chart-metric');
+            renderApp();
+          };
+        });
+
+        if (allEntriesCount > 0) {
+          renderVitalsChart();
+        }
+      }
+
+      function renderVitalsChart() {
+        const canvas = document.getElementById('vitals-chart');
+        if (!canvas || !window.Chart) return;
+        destroyChart();
+
+        const points = [];
+        const sortedDays = Object.keys(state.vitals).sort();
+        sortedDays.forEach(function (dk) {
+          getDayVitals(dk).forEach(function (v) {
+            points.push({ dk: dk, label: formatDateShort(dk) + ' ' + (v.time || ''), v: v });
+          });
+        });
+
+        let filtered = [];
+        let datasets = [];
+        if (activeChartMetric === 'pa') {
+          filtered = points.filter(function (p) { return p.v.sys && p.v.dia; }).slice(-14);
+          datasets = [
+            {
+              label: 'Sistólica',
+              data: filtered.map(function (p) { return Number(p.v.sys); }),
+              borderColor: '#0284C7',
+              backgroundColor: 'rgba(2,132,199,0.12)',
+              tension: 0.3,
+              fill: false,
+              pointRadius: 4
+            },
+            {
+              label: 'Diastólica',
+              data: filtered.map(function (p) { return Number(p.v.dia); }),
+              borderColor: '#0F766E',
+              backgroundColor: 'rgba(15,118,110,0.12)',
+              tension: 0.3,
+              fill: false,
+              pointRadius: 4
+            }
+          ];
+        } else if (activeChartMetric === 'temp') {
+          filtered = points.filter(function (p) { return p.v.temp; }).slice(-14);
+          datasets = [{
+            label: 'Temperatura (°C)',
+            data: filtered.map(function (p) { return Number(String(p.v.temp).replace(',', '.')); }),
+            borderColor: '#D97706',
+            backgroundColor: 'rgba(217,119,6,0.12)',
+            tension: 0.3,
+            fill: true,
+            pointRadius: 4
+          }];
+        } else {
+          filtered = points.filter(function (p) { return p.v.spo2; }).slice(-14);
+          datasets = [{
+            label: 'Saturação (%)',
+            data: filtered.map(function (p) { return Number(p.v.spo2); }),
+            borderColor: '#0D9488',
+            backgroundColor: 'rgba(13,148,136,0.12)',
+            tension: 0.3,
+            fill: true,
+            pointRadius: 4
+          }];
+        }
+
+        if (filtered.length === 0) {
+          const wrap = canvas.parentNode;
+          wrap.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">Ainda não há medições desse tipo registradas.</p>';
+          return;
+        }
+
+        chartInstance = new window.Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: filtered.map(function (p) { return p.label; }),
+            datasets: datasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                display: datasets.length > 1,
+                position: 'bottom',
+                labels: { boxWidth: 12, font: { size: 11 } }
+              }
+            },
+            scales: {
+              x: { ticks: { font: { size: 10 }, maxRotation: 35 } },
+              y: {
+                ticks: { font: { size: 10 } },
+                suggestedMin: activeChartMetric === 'spo2' ? 90 : activeChartMetric === 'temp' ? 35 : 60,
+                suggestedMax: activeChartMetric === 'spo2' ? 100 : activeChartMetric === 'temp' ? 39 : 160
+              }
+            }
+          }
+        });
+      }
+
+      function openVitalModal() {
+        const nowStr = getNowTimeStr();
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in max-h-[92vh] overflow-y-auto">' +
+            '<div class="flex items-center justify-between">' +
+              '<div>' +
+                '<h3 class="text-lg font-bold text-slate-900">Nova medição</h3>' +
+                '<p class="text-xs text-slate-500">' + escapeHtml(formatDateLong(selectedDate)) + '</p>' +
+              '</div>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<div class="space-y-3.5 mt-4">' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Horário da medição</label>' +
+                '<input id="vit-time" type="time" value="' + nowStr + '" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 focus:ring-2 focus:ring-sky-100 outline-none" />' +
+              '</div>' +
+              '<div class="grid grid-cols-3 gap-2">' +
+                '<div>' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Sistólica</label>' +
+                  '<input id="vit-sys" type="number" inputmode="numeric" placeholder="120" min="50" max="260" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 outline-none" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Diastólica</label>' +
+                  '<input id="vit-dia" type="number" inputmode="numeric" placeholder="80" min="30" max="160" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 outline-none" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Pulso</label>' +
+                  '<input id="vit-pulse" type="number" inputmode="numeric" placeholder="bpm" min="30" max="220" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 outline-none" />' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2.5">' +
+                '<div>' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Temperatura (°C)</label>' +
+                  '<input id="vit-temp" type="number" step="0.1" inputmode="decimal" placeholder="36.5" min="32" max="43" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 outline-none" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-xs font-semibold text-slate-700 mb-1">Saturação (%)</label>' +
+                  '<input id="vit-spo2" type="number" inputmode="numeric" placeholder="98" min="50" max="100" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-sky-600 outline-none" />' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Observação (opcional)</label>' +
+                '<input id="vit-note" type="text" placeholder="Ex.: em repouso" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-sky-600 outline-none" />' +
+              '</div>' +
+              '<p id="vit-error" class="hidden text-xs font-semibold text-rose-600"></p>' +
+            '</div>' +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm">Salvar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const time = document.getElementById('vit-time').value || getNowTimeStr();
+          const sys = document.getElementById('vit-sys').value.trim();
+          const dia = document.getElementById('vit-dia').value.trim();
+          const pulse = document.getElementById('vit-pulse').value.trim();
+          const temp = document.getElementById('vit-temp').value.trim();
+          const spo2 = document.getElementById('vit-spo2').value.trim();
+          const note = document.getElementById('vit-note').value.trim();
+          const errEl = document.getElementById('vit-error');
+
+          if (!sys && !dia && !temp && !spo2) {
+            errEl.textContent = 'Preencha pelo menos pressão, temperatura ou saturação.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if ((sys && !dia) || (!sys && dia)) {
+            errEl.textContent = 'Para a pressão arterial, preencha sistólica e diastólica.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          pushUndo('nova medição de sinais');
+          if (!state.vitals[selectedDate]) state.vitals[selectedDate] = [];
+          state.vitals[selectedDate].push({
+            id: 'v_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            time: time,
+            sys: sys || null,
+            dia: dia || null,
+            pulse: pulse || null,
+            temp: temp || null,
+            spo2: spo2 || null,
+            note: note,
+            by: currentUser || 'Usuário'
+          });
+          const vitParts = [];
+          if (sys && dia) vitParts.push('PA ' + sys + '/' + dia);
+          if (temp) vitParts.push(String(temp).replace('.', ',') + '°C');
+          if (spo2) vitParts.push('SpO₂ ' + spo2 + '%');
+          recordActivity(selectedDate, 'Registrou sinais vitais', vitParts.join(', '));
+          saveState();
+          closeModal();
+          renderApp();
+          showToast('Sinais vitais registrados!', null, true);
+        };
+      }
+
+      // ---- VIEW 3.5: CARDÁPIO & EFEITOS ----
+      function getDayMeals(dateKey) {
+        return (state.meals && state.meals[dateKey]) ? state.meals[dateKey] : {};
+      }
+
+      function getDayEffects(dateKey) {
+        const eff = state.effects && state.effects[dateKey];
+        if (!eff || typeof eff !== 'object') return { tags: [], note: '' };
+        return {
+          tags: Array.isArray(eff.tags) ? eff.tags : [],
+          note: typeof eff.note === 'string' ? eff.note : ''
+        };
+      }
+
+      function renderCardapioView(container) {
+        const meals = getDayMeals(selectedDate);
+        const eff = getDayEffects(selectedDate);
+        const allEffectTags = DEFAULT_EFFECT_OPTIONS.slice();
+        eff.tags.forEach(function (t) {
+          if (allEffectTags.indexOf(t) === -1) allEffectTags.push(t);
+        });
+
+        let mealsHtml = '';
+        DEFAULT_MEAL_SLOTS.forEach(function (slot) {
+          const entry = meals[slot.id];
+          const hasText = Boolean(entry && entry.text && entry.text.trim());
+          mealsHtml +=
+            '<button data-edit-meal="' + slot.id + '" class="med-card w-full text-left bg-white rounded-2xl border ' + (hasText ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 hover:border-brand-300') + ' p-4 shadow-sm">' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div class="flex items-center gap-2.5 min-w-0">' +
+                  '<div class="w-9 h-9 rounded-xl ' + (hasText ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500') + ' flex items-center justify-center shrink-0">' +
+                    '<i data-lucide="' + slot.icon + '" class="w-4 h-4"></i>' +
+                  '</div>' +
+                  '<div class="min-w-0">' +
+                    '<div class="text-sm font-bold text-slate-900">' + escapeHtml(slot.label) + '</div>' +
+                    (hasText
+                      ? '<div class="text-[11px] text-slate-500">' + escapeHtml(entry.at || '') + (entry.by ? (' · por ' + escapeHtml(entry.by)) : '') + '</div>'
+                      : '<div class="text-[11px] text-slate-400">Toque para anotar</div>') +
+                  '</div>' +
+                '</div>' +
+                '<i data-lucide="pencil" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>' +
+              '</div>' +
+              (hasText
+                ? '<p class="text-sm text-slate-800 mt-2.5 leading-relaxed whitespace-pre-line">' + escapeHtml(entry.text) + '</p>'
+                : '') +
+            '</button>';
+        });
+
+        let pillsHtml = '';
+        allEffectTags.forEach(function (tag) {
+          const active = eff.tags.indexOf(tag) !== -1;
+          const isOk = tag === 'Sem efeitos';
+          let cls = 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300';
+          if (active && isOk) cls = 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
+          else if (active) cls = 'bg-orange-600 text-white border-orange-600 shadow-sm';
+          pillsHtml +=
+            '<button type="button" data-toggle-effect="' + escapeHtml(tag) + '" class="text-xs font-semibold px-3 py-2 rounded-full border transition active:scale-95 ' + cls + '">' +
+              escapeHtml(tag) +
+            '</button>';
+        });
+
+        let html =
+          '<div class="fade-in space-y-4">' +
+            // Date navigator
+            '<div class="flex items-center justify-between bg-white rounded-2xl border border-slate-200 px-2 py-2 shadow-sm">' +
+              '<button id="meal-prev" aria-label="Dia anterior" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100">' +
+                '<i data-lucide="chevron-left" class="w-5 h-5"></i>' +
+              '</button>' +
+              '<div class="text-center">' +
+                '<div class="text-[11px] uppercase tracking-wider font-semibold text-amber-700">Cardápio e efeitos</div>' +
+                '<div class="text-base font-bold text-slate-900">' + escapeHtml(formatDateLong(selectedDate)) + '</div>' +
+              '</div>' +
+              '<button id="meal-next" aria-label="Próximo dia" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100">' +
+                '<i data-lucide="chevron-right" class="w-5 h-5"></i>' +
+              '</button>' +
+            '</div>' +
+
+            // Meals section
+            '<section class="space-y-2.5">' +
+              '<h2 class="text-sm font-bold text-slate-800 px-1">Alimentação do dia</h2>' +
+              mealsHtml +
+            '</section>' +
+
+            // Effects section
+            '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">' +
+              '<div>' +
+                '<h2 class="text-sm font-bold text-slate-800">Efeitos e sintomas do dia</h2>' +
+                '<p class="text-xs text-slate-500 mt-0.5">Toque para marcar ou desmarcar como a Julia se sentiu.</p>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-2">' + pillsHtml + '</div>' +
+              '<div class="flex gap-2 pt-1">' +
+                '<input id="custom-effect-input" type="text" placeholder="Outro efeito (ex.: boca seca)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-orange-500 outline-none" />' +
+                '<button id="btn-add-effect" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0">Adicionar</button>' +
+              '</div>' +
+              '<div class="pt-2 border-t border-slate-100 space-y-2">' +
+                '<label class="block text-xs font-semibold text-slate-700">Observações do dia (opcional)</label>' +
+                '<textarea id="effect-note-input" rows="2" placeholder="Ex.: bebeu pouca água hoje, comeu bem no almoço..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:border-brand-600 outline-none resize-none">' + escapeHtml(eff.note) + '</textarea>' +
+                '<button id="btn-save-effect-note" type="button" class="w-full py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold">Salvar observação</button>' +
+              '</div>' +
+            '</section>' +
+          '</div>';
+
+        container.innerHTML = html;
+
+        document.getElementById('meal-prev').onclick = function () {
+          selectedDate = addDays(selectedDate, -1);
+          renderApp();
+        };
+        document.getElementById('meal-next').onclick = function () {
+          selectedDate = addDays(selectedDate, 1);
+          renderApp();
+        };
+        container.querySelectorAll('[data-edit-meal]').forEach(function (btn) {
+          btn.onclick = function () {
+            openMealModal(btn.getAttribute('data-edit-meal'));
+          };
+        });
+        container.querySelectorAll('[data-toggle-effect]').forEach(function (btn) {
+          btn.onclick = function () {
+            toggleEffectTag(selectedDate, btn.getAttribute('data-toggle-effect'));
+          };
+        });
+        document.getElementById('btn-add-effect').onclick = function () {
+          const inp = document.getElementById('custom-effect-input');
+          const val = inp.value.trim();
+          if (!val) return;
+          toggleEffectTag(selectedDate, val, true);
+        };
+        document.getElementById('btn-save-effect-note').onclick = function () {
+          const val = document.getElementById('effect-note-input').value.trim();
+          pushUndo('observação de efeitos');
+          if (!state.effects) state.effects = {};
+          const cur = getDayEffects(selectedDate);
+          state.effects[selectedDate] = { tags: cur.tags, note: val };
+          recordActivity(selectedDate, 'Atualizou observação do cardápio', val ? val.slice(0, 40) : 'limpou nota');
+          saveState();
+          renderApp();
+          showToast('Observação salva!', null, true);
+        };
+      }
+
+      function toggleEffectTag(dateKey, tag, forceAdd) {
+        if (!state.effects) state.effects = {};
+        const cur = getDayEffects(dateKey);
+        const tags = cur.tags.slice();
+        const idx = tags.indexOf(tag);
+        let actionLabel = '';
+        if (idx !== -1 && !forceAdd) {
+          tags.splice(idx, 1);
+          actionLabel = 'Desmarcou efeito';
+        } else if (idx === -1) {
+          if (tag === 'Sem efeitos') {
+            tags.length = 0;
+          } else {
+            const okIdx = tags.indexOf('Sem efeitos');
+            if (okIdx !== -1) tags.splice(okIdx, 1);
+          }
+          tags.push(tag);
+          actionLabel = 'Marcou efeito';
+        } else {
+          return;
+        }
+        pushUndo(actionLabel.toLowerCase() + ' ' + tag);
+        state.effects[dateKey] = { tags: tags, note: cur.note };
+        recordActivity(dateKey, actionLabel, tag);
+        saveState();
+        renderApp();
+        showToast(actionLabel + ': ' + tag, null, true);
+      }
+
+      function openMealModal(slotId) {
+        const slot = DEFAULT_MEAL_SLOTS.find(function (s) { return s.id === slotId; });
+        if (!slot) return;
+        const meals = getDayMeals(selectedDate);
+        const entry = meals[slotId] || { text: '', at: getNowTimeStr() };
+
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<div>' +
+                '<h3 class="text-lg font-bold text-slate-900">' + escapeHtml(slot.label) + '</h3>' +
+                '<p class="text-xs text-slate-500">' + escapeHtml(formatDateLong(selectedDate)) + '</p>' +
+              '</div>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<div class="space-y-3 mt-4">' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Horário</label>' +
+                '<input id="meal-time" type="time" value="' + escapeHtml(entry.at || getNowTimeStr()) + '" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-amber-600 outline-none" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">O que foi servido</label>' +
+                '<textarea id="meal-text" rows="4" placeholder="' + escapeHtml(slot.placeholder) + '" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-amber-600 outline-none resize-none">' + escapeHtml(entry.text || '') + '</textarea>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm">Salvar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const text = document.getElementById('meal-text').value.trim();
+          const at = document.getElementById('meal-time').value || getNowTimeStr();
+          pushUndo('alteração em ' + slot.label);
+          if (!state.meals) state.meals = {};
+          if (!state.meals[selectedDate]) state.meals[selectedDate] = {};
+          if (text) {
+            state.meals[selectedDate][slotId] = { text: text, at: at, by: currentUser || 'Usuário' };
+            recordActivity(selectedDate, 'Anotou ' + slot.label, text.slice(0, 40));
+          } else {
+            delete state.meals[selectedDate][slotId];
+            if (Object.keys(state.meals[selectedDate]).length === 0) delete state.meals[selectedDate];
+            recordActivity(selectedDate, 'Limpou ' + slot.label, '');
+          }
+          saveState();
+          closeModal();
+          renderApp();
+          showToast(slot.label + ' salvo!', null, true);
+        };
+      }
+
+      // ---- VIEW 4: REMÉDIOS & BACKUP ----
+      function renderMedsManageView(container) {
+        let html =
+          '<div class="fade-in space-y-4">' +
+            '<div class="flex items-center justify-between">' +
+              '<div>' +
+                '<h2 class="text-base font-bold text-slate-900">Remédios Ba</h2>' +
+                '<p class="text-xs text-slate-500">' + state.medications.length + ' medicamentos cadastrados</p>' +
+              '</div>' +
+              '<button id="btn-add-med" class="text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white px-3.5 py-2 rounded-xl flex items-center gap-1">' +
+                '<i data-lucide="plus" class="w-4 h-4"></i>' +
+                '<span>Adicionar</span>' +
+              '</button>' +
+            '</div>';
+
+        state.periods.forEach(function (period) {
+          const meds = state.medications.filter(function (m) { return m.periodId === period.id; });
+          html +=
+            '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+              '<div class="flex items-center justify-between">' +
+                '<div class="flex items-center gap-2">' +
+                  '<i data-lucide="' + escapeHtml(period.icon || 'clock') + '" class="w-4 h-4 text-brand-700"></i>' +
+                  '<h3 class="text-sm font-bold text-slate-800">' + escapeHtml(period.label) + '</h3>' +
+                '</div>' +
+                '<button data-edit-period-time="' + escapeHtml(period.id) + '" class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg">' +
+                  escapeHtml(period.time || '--:--') +
+                '</button>' +
+              '</div>';
+
+          if (meds.length === 0) {
+            html += '<p class="text-xs text-slate-400 italic">Nenhum remédio neste horário.</p>';
+          } else {
+            html += '<div class="divide-y divide-slate-100">';
+            meds.forEach(function (med) {
+              html +=
+                '<div class="py-2.5 flex items-center justify-between gap-2">' +
+                  '<div class="min-w-0">' +
+                    '<div class="text-sm font-semibold text-slate-900 truncate">' + escapeHtml(med.name) + '</div>' +
+                    (med.note ? '<div class="text-xs text-slate-500 truncate">' + escapeHtml(med.note) + '</div>' : '') +
+                  '</div>' +
+                  '<button data-remove-med="' + escapeHtml(med.id) + '" aria-label="Remover ' + escapeHtml(med.name) + '" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0">' +
+                    '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+                  '</button>' +
+                '</div>';
+            });
+            html += '</div>';
+          }
+          html += '</section>';
+        });
+
+        html +=
+          '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div>' +
+                '<h3 class="text-sm font-bold text-slate-800">Acesso e histórico</h3>' +
+                '<p class="text-xs text-slate-500 mt-0.5">Conectado como <strong class="text-slate-800">' + escapeHtml(currentUser || 'Usuário') + '</strong></p>' +
+              '</div>' +
+              '<button id="btn-view-activity-tab" class="text-xs font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl">Histórico</button>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2 pt-1">' +
+              '<button id="btn-change-password" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="key-round" class="w-4 h-4"></i>' +
+                '<span>Senha padrão</span>' +
+              '</button>' +
+              '<button id="btn-logout-tab" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="log-out" class="w-4 h-4"></i>' +
+                '<span>Trocar usuário</span>' +
+              '</button>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="flex items-center gap-2">' +
+                '<i data-lucide="sheet" class="w-4 h-4 ' + (cloudStatus === 'synced' ? 'text-emerald-600' : cloudStatus === 'error' ? 'text-rose-600' : 'text-slate-500') + '"></i>' +
+                '<h3 class="text-sm font-bold text-slate-800">Nuvem (Planilha Google)</h3>' +
+              '</div>' +
+              '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ' +
+                (cloudStatus === 'synced'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : cloudStatus === 'error'
+                    ? 'bg-rose-100 text-rose-800'
+                    : cloudStatus === 'connecting'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-600') + '">' +
+                (cloudStatus === 'synced' ? 'Ativa' : cloudStatus === 'error' ? 'Erro' : cloudStatus === 'connecting' ? 'Conectando' : 'Local') +
+              '</span>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 leading-relaxed">' +
+              (cloudStatus === 'synced'
+                ? 'Sincronizando automaticamente com a Planilha do Google a cada 15 segundos e a cada alteração.'
+                : cloudStatus === 'error'
+                  ? ('Não foi possível sincronizar: ' + escapeHtml(cloudErrorMsg || 'verifique o link /exec e a permissão do Apps Script.'))
+                  : 'Cole o link do Web App (Google Apps Script) da sua planilha para sincronizar todos os celulares.') +
+            '</p>' +
+            '<div class="flex gap-2 pt-1">' +
+              '<button id="btn-config-sheets" class="flex-1 py-2.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="link-2" class="w-4 h-4"></i>' +
+                '<span>' + (loadSheetsUrl() ? 'Editar link' : 'Conectar planilha') + '</span>' +
+              '</button>' +
+              (loadSheetsUrl()
+                ? '<button id="btn-sync-now" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Atualizar</span></button>'
+                : '') +
+              (loadSheetsUrl() && !(DEFAULT_SHEETS_URL && DEFAULT_SHEETS_URL.indexOf('https://') === 0)
+                ? '<button id="btn-disconnect-sheets" class="px-3 py-2.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Sair</button>'
+                : '') +
+            '</div>' +
+          '</section>' +
+
+          '<section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">' +
+            '<h3 class="text-sm font-bold text-slate-800">Salvar / restaurar dados</h3>' +
+            '<p class="text-xs text-slate-500 leading-relaxed">As marcações ficam salvas automaticamente neste aparelho. Você também pode exportar um backup quando quiser.</p>' +
+            '<div class="grid grid-cols-2 gap-2 pt-1">' +
+              '<button id="btn-export" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5">' +
+                '<i data-lucide="download" class="w-4 h-4"></i>' +
+                '<span>Exportar</span>' +
+              '</button>' +
+              '<label class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">' +
+                '<i data-lucide="upload" class="w-4 h-4"></i>' +
+                '<span>Importar</span>' +
+                '<input id="input-import" type="file" accept="application/json" class="hidden" />' +
+              '</label>' +
+            '</div>' +
+            '<button id="btn-reset" class="w-full py-2.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold mt-1">Restaurar lista inicial</button>' +
+          '</section>' +
+        '</div>';
+
+        container.innerHTML = html;
+
+        document.getElementById('btn-add-med').onclick = openAddMedModal;
+        document.getElementById('btn-view-activity-tab').onclick = openActivityModal;
+        document.getElementById('btn-change-password').onclick = openChangePasswordModal;
+        document.getElementById('btn-logout-tab').onclick = function () {
+          logoutUser();
+        };
+        document.getElementById('btn-config-sheets').onclick = openSheetsConfigModal;
+        const syncNowBtn = document.getElementById('btn-sync-now');
+        if (syncNowBtn) {
+          syncNowBtn.onclick = function () {
+            pullStateFromSheets(true);
+          };
+        }
+        const discBtn = document.getElementById('btn-disconnect-sheets');
+        if (discBtn) {
+          discBtn.onclick = function () {
+            openConfirmModal(
+              'Desconectar Planilha?',
+              'O app voltará a salvar apenas neste aparelho. Os dados já salvos na planilha continuarão lá.',
+              'Desconectar',
+              function () {
+                saveSheetsUrl('');
+                initSheetsSync();
+                renderApp();
+                showToast('Desconectado da planilha');
+              },
+              true,
+              true
+            );
+          };
+        }
+        container.querySelectorAll('[data-edit-period-time]').forEach(function (el) {
+          el.onclick = function () {
+            openPeriodTimeModal(el.getAttribute('data-edit-period-time'));
+          };
+        });
+        container.querySelectorAll('[data-remove-med]').forEach(function (el) {
+          el.onclick = function () {
+            const id = el.getAttribute('data-remove-med');
+            const med = state.medications.find(function (m) { return m.id === id; });
+            if (!med) return;
+            openConfirmModal(
+              'Remover ' + med.name + '?',
+              'Ele deixará de aparecer na lista diária de remédios.',
+              'Remover',
+              function () {
+                pushUndo('remoção de ' + med.name);
+                state.medications = state.medications.filter(function (m) { return m.id !== id; });
+                recordActivity(selectedDate, 'Removeu remédio', med.name);
+                saveState();
+                renderApp();
+                showToast(med.name + ' removido', null, true);
+              },
+              true,
+              true
+            );
+          };
+        });
+
+        document.getElementById('btn-export').onclick = function () {
+          try {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'remedios-julia-backup-' + todayKey + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup exportado!');
+          } catch (e) {
+            showToast('Não foi possível exportar', 'error');
+          }
+        };
+
+        document.getElementById('input-import').onchange = function (e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              if (!parsed || !Array.isArray(parsed.periods) || !Array.isArray(parsed.medications)) {
+                throw new Error('Formato inválido');
+              }
+              state = {
+                periods: parsed.periods,
+                medications: parsed.medications,
+                logs: parsed.logs && typeof parsed.logs === 'object' ? parsed.logs : {},
+                vitals: parsed.vitals && typeof parsed.vitals === 'object' ? parsed.vitals : {},
+                meals: parsed.meals && typeof parsed.meals === 'object' ? parsed.meals : {},
+                effects: parsed.effects && typeof parsed.effects === 'object' ? parsed.effects : {},
+                activity: Array.isArray(parsed.activity) ? parsed.activity : [],
+                knownUsers: Array.isArray(parsed.knownUsers) ? parsed.knownUsers : [],
+                password: typeof parsed.password === 'string' && parsed.password.length > 0 ? parsed.password : DEFAULT_PASSWORD
+              };
+              recordActivity(todayKey, 'Importou backup', '');
+              saveState();
+              renderApp();
+              showToast('Backup importado com sucesso!');
+            } catch (err) {
+              showToast('Arquivo de backup inválido', 'error');
+            }
+          };
+          reader.readAsText(file);
+        };
+
+        document.getElementById('btn-reset').onclick = function () {
+          openConfirmModal(
+            'Restaurar lista inicial?',
+            'Isso voltará a lista original de Remédios Ba e limpará as marcações e sinais salvos neste aparelho.',
+            'Restaurar',
+            function () {
+              pushUndo('restauração inicial');
+              state = getDefaultState();
+              saveState();
+              renderApp();
+              showToast('Lista inicial restaurada', null, true);
+            },
+            true,
+            true
+          );
+        };
+      }
+
+      function openAddMedModal() {
+        const optionsHtml = state.periods.map(function (p) {
+          return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.label) + ' (' + escapeHtml(p.time || '--:--') + ')</option>';
+        }).join('');
+
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<h3 class="text-lg font-bold text-slate-900">Novo remédio</h3>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<div class="space-y-3 mt-4">' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Nome do remédio</label>' +
+                '<input id="med-name" type="text" placeholder="Ex.: Losartana" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Período do dia</label>' +
+                '<select id="med-period" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:border-brand-600 outline-none">' +
+                  optionsHtml +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Observação / dose (opcional)</label>' +
+                '<input id="med-note" type="text" placeholder="Ex.: 1 comprimido" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+              '</div>' +
+              '<p id="med-error" class="hidden text-xs font-semibold text-rose-600"></p>' +
+            '</div>' +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">Adicionar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const name = document.getElementById('med-name').value.trim();
+          const periodId = document.getElementById('med-period').value;
+          const note = document.getElementById('med-note').value.trim();
+          const errEl = document.getElementById('med-error');
+          if (!name) {
+            errEl.textContent = 'Digite o nome do remédio.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          pushUndo('adição de ' + name);
+          state.medications.push({
+            id: 'med_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            name: name,
+            periodId: periodId,
+            note: note
+          });
+          recordActivity(selectedDate, 'Adicionou remédio', name);
+          saveState();
+          closeModal();
+          renderApp();
+          showToast(name + ' adicionado!', null, true);
+        };
+      }
+
+      // ---- Login, Usuário & Histórico ----
+      function renderLoginScreen() {
+        const root = document.getElementById('login-root');
+        if (currentUser) {
+          root.classList.add('hidden');
+          root.innerHTML = '';
+          return;
+        }
+
+        const recentUsers = (state.knownUsers || []).slice(0, 6);
+        const chipsHtml = recentUsers.length > 0
+          ? '<div class="mt-2 flex flex-wrap gap-1.5">' +
+              recentUsers.map(function (u) {
+                return '<button type="button" data-pick-user="' + escapeHtml(u) + '" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100">' + escapeHtml(u) + '</button>';
+              }).join('') +
+            '</div>'
+          : '';
+
+        root.innerHTML =
+          '<div class="bg-white w-full max-w-sm rounded-3xl border border-slate-200 p-6 shadow-xl fade-in">' +
+            '<div class="flex flex-col items-center text-center mb-5">' +
+              '<div class="w-14 h-14 rounded-2xl bg-brand-700 text-white flex items-center justify-center shadow-sm mb-3">' +
+                '<i data-lucide="heart-pulse" class="w-7 h-7"></i>' +
+              '</div>' +
+              '<h2 class="text-xl font-bold text-slate-900">Remédios da Julia</h2>' +
+              '<p class="text-xs text-slate-500 mt-1">Informe seu nome para registrar quem marcou ou desmarcou cada ação.</p>' +
+            '</div>' +
+            '<form id="login-form" class="space-y-3.5">' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Seu nome / usuário</label>' +
+                '<input id="login-name" type="text" autocomplete="name" placeholder="Ex.: Maria, João, Cuidadora" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-medium focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none" />' +
+                chipsHtml +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Senha padrão</label>' +
+                '<div class="relative">' +
+                  '<input id="login-pass" type="password" placeholder="Digite a senha" class="w-full px-3.5 py-3 pr-11 rounded-xl border border-slate-300 text-sm font-medium focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none" />' +
+                  '<button type="button" id="toggle-pass-vis" aria-label="Mostrar senha" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600">' +
+                    '<i data-lucide="eye" class="w-4 h-4"></i>' +
+                  '</button>' +
+                '</div>' +
+                '<p class="text-[11px] text-slate-400 mt-1">Senha inicial: <span class="font-semibold text-slate-600">' + escapeHtml(state.password === DEFAULT_PASSWORD ? DEFAULT_PASSWORD : 'definida na aba Remédios') + '</span></p>' +
+              '</div>' +
+              '<p id="login-error" class="hidden text-xs font-semibold text-rose-600"></p>' +
+              '<button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-700 hover:bg-brand-800 active:bg-brand-900 text-white font-bold text-sm shadow-sm transition">Entrar</button>' +
+            '</form>' +
+          '</div>';
+
+        root.classList.remove('hidden');
+        renderIcons();
+
+        root.querySelectorAll('[data-pick-user]').forEach(function (btn) {
+          btn.onclick = function () {
+            document.getElementById('login-name').value = btn.getAttribute('data-pick-user');
+            document.getElementById('login-pass').focus();
+          };
+        });
+
+        document.getElementById('toggle-pass-vis').onclick = function () {
+          const inp = document.getElementById('login-pass');
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+        };
+
+        document.getElementById('login-form').onsubmit = function (e) {
+          e.preventDefault();
+          const name = document.getElementById('login-name').value.trim();
+          const pass = document.getElementById('login-pass').value;
+          const errEl = document.getElementById('login-error');
+
+          if (!name) {
+            errEl.textContent = 'Digite seu nome de usuário.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (pass !== state.password) {
+            errEl.textContent = 'Senha incorreta. Tente novamente.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          currentUser = name;
+          saveSessionUser(name);
+          if (state.knownUsers.indexOf(name) === -1) {
+            state.knownUsers.unshift(name);
+            state.knownUsers = state.knownUsers.slice(0, 8);
+            saveState();
+          }
+          renderApp();
+          showToast('Olá, ' + name + '!');
+        };
+      }
+
+      function logoutUser() {
+        currentUser = '';
+        saveSessionUser('');
+        closeModal();
+        renderApp();
+      }
+
+      function openUserMenuModal() {
+        if (!currentUser) {
+          renderLoginScreen();
+          return;
+        }
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<div class="flex items-center gap-2.5">' +
+                '<div class="w-10 h-10 rounded-full bg-brand-100 text-brand-800 flex items-center justify-center font-bold text-base">' + escapeHtml(currentUser.charAt(0).toUpperCase()) + '</div>' +
+                '<div>' +
+                  '<h3 class="text-base font-bold text-slate-900">' + escapeHtml(currentUser) + '</h3>' +
+                  '<p class="text-xs text-slate-500">Sessão ativa neste aparelho</p>' +
+                '</div>' +
+              '</div>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<div class="space-y-2 mt-5">' +
+              '<button id="um-activity" class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center gap-2.5">' +
+                '<i data-lucide="history" class="w-4 h-4 text-brand-700"></i>' +
+                '<span>Ver histórico de alterações</span>' +
+              '</button>' +
+              '<button id="um-password" class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center gap-2.5">' +
+                '<i data-lucide="key-round" class="w-4 h-4 text-brand-700"></i>' +
+                '<span>Alterar senha padrão</span>' +
+              '</button>' +
+              '<button id="um-logout" class="w-full py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-sm flex items-center gap-2.5">' +
+                '<i data-lucide="log-out" class="w-4 h-4"></i>' +
+                '<span>Trocar usuário / sair</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('um-activity').onclick = function () {
+          closeModal();
+          openActivityModal();
+        };
+        document.getElementById('um-password').onclick = function () {
+          closeModal();
+          openChangePasswordModal();
+        };
+        document.getElementById('um-logout').onclick = logoutUser;
+      }
+
+      function openActivityModal() {
+        const list = (state.activity || []).slice(0, 60);
+        const bodyHtml = list.length === 0
+          ? '<p class="text-sm text-slate-500 text-center py-8">Nenhuma alteração registrada ainda.</p>'
+          : '<div class="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto pr-1">' +
+              list.map(function (a) {
+                const isNeg = a.action.indexOf('Desmarcou') === 0 || a.action.indexOf('Excluiu') === 0 || a.action.indexOf('Removeu') === 0;
+                return '<div class="py-2.5 flex items-start justify-between gap-2 text-xs">' +
+                  '<div class="min-w-0">' +
+                    '<div><strong class="text-slate-900">' + escapeHtml(a.user) + '</strong> <span class="' + (isNeg ? 'text-rose-700 font-semibold' : 'text-slate-700') + '">' + escapeHtml(a.action) + '</span></div>' +
+                    (a.detail ? '<div class="text-slate-500 mt-0.5">' + escapeHtml(a.detail) + '</div>' : '') +
+                    '<div class="text-[10px] text-slate-400 mt-0.5">Dia ' + escapeHtml(formatDateShort(a.dateKey || todayKey)) + '</div>' +
+                  '</div>' +
+                  '<span class="shrink-0 text-[11px] font-medium text-slate-400">' + escapeHtml(a.time || '') + '</span>' +
+                '</div>';
+              }).join('') +
+            '</div>';
+
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between mb-3">' +
+              '<h3 class="text-lg font-bold text-slate-900">Histórico de alterações</h3>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            bodyHtml +
+            '<button id="modal-close-btn" class="w-full mt-4 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Fechar</button>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-close-btn').onclick = closeModal;
+      }
+
+      function openChangePasswordModal() {
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<h3 class="text-lg font-bold text-slate-900">Alterar senha padrão</h3>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 mt-1">Essa senha será usada por todos os usuários neste aparelho.</p>' +
+            '<div class="space-y-3 mt-4">' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Senha atual</label>' +
+                '<input id="pwd-current" type="password" placeholder="Digite a senha atual" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-semibold text-slate-700 mb-1">Nova senha</label>' +
+                '<input id="pwd-new" type="password" placeholder="Mínimo 4 caracteres" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 outline-none" />' +
+              '</div>' +
+              '<p id="pwd-error" class="hidden text-xs font-semibold text-rose-600"></p>' +
+            '</div>' +
+            '<div class="flex gap-2.5 mt-5">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">Salvar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const cur = document.getElementById('pwd-current').value;
+          const next = document.getElementById('pwd-new').value;
+          const errEl = document.getElementById('pwd-error');
+          if (cur !== state.password) {
+            errEl.textContent = 'A senha atual está incorreta.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (next.length < 4) {
+            errEl.textContent = 'A nova senha precisa ter pelo menos 4 caracteres.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          state.password = next;
+          recordActivity(todayKey, 'Alterou a senha padrão', '');
+          saveState();
+          closeModal();
+          showToast('Senha padrão atualizada!');
+        };
+      }
+
+      function openSheetsConfigModal() {
+        const currentUrl = loadSheetsUrl();
+        openModal(
+          '<div class="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in">' +
+            '<div class="flex items-center justify-between">' +
+              '<h3 class="text-lg font-bold text-slate-900">Conectar Planilha Google</h3>' +
+              '<button id="modal-close-x" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 mt-1 leading-relaxed">Cole o link do Web App gerado no <strong>Google Apps Script</strong> (começa com <code class="bg-slate-100 px-1 rounded">https://script.google.com/...</code> e termina em <code class="bg-slate-100 px-1 rounded">/exec</code>).</p>' +
+            '<input id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + escapeHtml(currentUrl) + '" class="w-full mt-3 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:border-brand-600 outline-none" />' +
+            '<p id="sheets-url-error" class="hidden text-xs font-semibold text-rose-600 mt-1.5"></p>' +
+            '<div class="flex gap-2.5 mt-4">' +
+              '<button id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancelar</button>' +
+              '<button id="modal-save" class="flex-1 py-3 rounded-2xl bg-brand-700 text-white font-semibold text-sm">Conectar</button>' +
+            '</div>' +
+          '</div>'
+        );
+        document.getElementById('modal-close-x').onclick = closeModal;
+        document.getElementById('modal-cancel').onclick = closeModal;
+        document.getElementById('modal-save').onclick = function () {
+          const val = document.getElementById('sheets-url-input').value.trim();
+          const errEl = document.getElementById('sheets-url-error');
+          if (!val || val.indexOf('https://script.google.com/') !== 0) {
+            errEl.textContent = 'Cole um link válido do Google Apps Script (terminando em /exec).';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          saveSheetsUrl(val);
+          closeModal();
+          initSheetsSync();
+          renderApp();
+          showToast('Conectando à planilha...');
+        };
+      }
+
+      // ---- Main Render ----
+      function renderApp() {
+        destroyChart();
+        updateNavUI();
+        renderLoginScreen();
+        const container = document.getElementById('main-content');
+        if (currentTab === 'hoje') {
+          renderDailyView(container);
+        } else if (currentTab === 'calendario') {
+          renderCalendarView(container);
+        } else if (currentTab === 'sinais') {
+          renderVitalsView(container);
+        } else if (currentTab === 'cardapio') {
+          renderCardapioView(container);
+        } else if (currentTab === 'remedios') {
+          renderMedsManageView(container);
+        }
+        renderIcons();
+      }
+
+      // Nav event listeners
+      document.querySelectorAll('.nav-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          currentTab = btn.getAttribute('data-tab');
+          if (currentTab === 'calendario') {
+            const sd = parseDateKey(selectedDate);
+            calendarMonth = new Date(sd.getFullYear(), sd.getMonth(), 1);
+          }
+          renderApp();
+          document.getElementById('main-content').scrollTop = 0;
+        };
+      });
+
+      document.getElementById('btn-go-today').onclick = function () {
+        selectedDate = todayKey;
+        const td = parseDateKey(todayKey);
+        calendarMonth = new Date(td.getFullYear(), td.getMonth(), 1);
+        renderApp();
+      };
+
+      document.getElementById('btn-user-menu').onclick = openUserMenuModal;
+      document.getElementById('btn-undo').onclick = performUndo;
+
+      initSheetsSync();
+      renderApp();
+    })();
+  </script>
+</body>
+</html>
